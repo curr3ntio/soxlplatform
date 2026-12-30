@@ -25,13 +25,14 @@ jobs:
         run: |
           url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/quotes.json"
           curl -fsS "$url?t=$(date +%s)" -o previous.json || cp site/data/quotes.json previous.json
+          curl -fsS "${url/quotes/news}?t=$(date +%s)" -o site/data/news.json || rm -f site/data/news.json
           python3 scripts/fetch_quotes.py previous.json site/data/quotes.json || {
             echo "::warning::Prices could not be refreshed"; cp previous.json site/data/quotes.json; }
       - name: Stamp the version, so browsers fetch new page files
         run: |
           v="${GITHUB_SHA::8}"
           echo "$v" > site/version.txt
-          sed -i "s/data-version=\"dev\"/data-version=\"$v\"/; s/\(app\.js\|live\.js\|style\.css\)\"/\1?v=$v\"/" site/index.html
+          sed -i "s/data-version=\"dev\"/data-version=\"$v\"/; s/\(app\.js\|live\.js\|style\.css\|markets\.js\|alerts\.js\)\"/\1?v=$v\"/" site/index.html
           grep -c "?v=$v" site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:

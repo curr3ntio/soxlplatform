@@ -8,7 +8,7 @@ snapshot. Analyst figures are that snapshot's and are not refreshed: no free
 source permits it. A source that fails keeps the previous values and adds a
 warning, so one outage never blanks the page.
 """
-import csv, io, json, re, sys, time, urllib.request
+import csv, io, json, os, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -175,9 +175,32 @@ def refresh(old):
     return new
 
 
+def parse_news(raw):
+    """Yahoo search results -> headlines with a link and the tickers they are tagged with."""
+    return [dict(id=n["uuid"], headline=n["title"], url=n["link"], source=n.get("publisher", ""),
+                 time=n["providerPublishTime"], symbols=n.get("relatedTickers", []))
+            for n in json.loads(raw).get("news", [])]
+
+
+def news(symbols):
+    def search(sym):
+        return parse_news(get(f"https://query1.finance.yahoo.com/v1/finance/search?q={sym}&newsCount=10&quotesCount=0"))
+    with ThreadPoolExecutor(4) as pool:
+        found = {n["id"]: n for batch in pool.map(search, symbols) for n in batch}
+    items = sorted(found.values(), key=lambda n: -n["time"])
+    return dict(checkedAt=iso(time.time()), items=[n for n in items if n["time"] > time.time() - 86400][:80])
+
+
 if __name__ == "__main__":
     with open(sys.argv[1]) as f:
         result = refresh(json.load(f))
     with open(sys.argv[2], "w") as f:
         json.dump(result, f, indent=1)
     print("updated", result["generatedAt"], result["warnings"])
+    try:
+        headlines = news([h["symbol"] for h in result["holdings"]])
+        with open(os.path.join(os.path.dirname(sys.argv[2]), "news.json"), "w") as f:
+            json.dump(headlines, f, indent=1)
+        print("news", len(headlines["items"]))
+    except Exception as e:  # keep the headlines already published
+        print("news:", repr(e), file=sys.stderr)

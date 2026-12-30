@@ -12,6 +12,12 @@ A page showing the SOXL price and its top 10 holdings, with an arrow, last price
 - Trend lines: seconds (live only), minutes, hours, days or weeks, chosen on the page
 - Market cap: estimated from the latest price
 
+## Alerts and world markets
+
+Headlines come from Yahoo Finance search with each scheduled refresh, so they can be 10 to 20 minutes late. **Instant news** streams them from Alpaca with the visitor's own keys, kept only in their browser. Price-move alerts are worked out in the page (`site/alerts.js`).
+
+Market hours and 2027 holidays are listed in `site/markets.js`. **Update them each December.** Korea's 2027 holidays are projected dates.
+
 ## Live prices
 
 **Go live** connects the visitor's browser to Yahoo Finance's website stream, redrawn once a second, from pre-market to after-hours. The stream and the price feed are unofficial, and Yahoo's terms do not allow automated access without permission, so either could stop working.

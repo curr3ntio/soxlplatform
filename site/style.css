@@ -51,6 +51,38 @@ span.spark{height:32px}
 .check{font-weight:600}
 .buy,.target{color:var(--teal)}.target{font-weight:600}
 footer{margin-top:18px;font-size:13px;max-width:80ch}
+header{flex-wrap:nowrap;align-items:stretch}
+#fund,.side{flex:none}
+.side{display:flex;flex-direction:column;justify-content:space-between;gap:10px;width:290px}
+.side .status{align-self:stretch}
+.alerts{flex:1;min-width:0;display:flex;flex-direction:column;height:236px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px}
+.bar{display:flex;align-items:center;gap:12px}
+.bar h2{font-size:14px;margin:0 auto 0 0}
+.bar button{color:var(--link);font-size:13px}
+#alerts{flex:1;overflow-y:auto;list-style:none;margin:6px 0;padding:0}
+#alerts li{display:flex;gap:10px;padding:4px 0;border-top:1px solid var(--line)}
+#alerts time{flex:none;min-width:62px;color:var(--mute);font-size:13px}
+#alerts a{color:var(--fg);font-weight:400}
+#alerts a:hover{text-decoration:underline}
+#alerts small,#newsinfo{color:var(--mute);font-size:12px}
+#alerts .summary{color:var(--mute)}
+#alerts .new{background:color-mix(in srgb,var(--link) 18%,transparent)}
+.tag{color:var(--link)}
+#newskeys{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;margin-top:6px}
+#newskeys p{width:100%}
+#newskeys input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;flex:1;min-width:0}
+#newskeys button{border:1px solid var(--line);border-radius:6px;padding:5px 12px}
+#markets{list-style:none;margin:0;padding:6px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.55}
+#markets li{display:grid;grid-template-columns:1fr auto 112px;gap:8px;color:var(--mute);white-space:nowrap}
+#markets b{color:var(--fg);font-weight:600}
+#markets span:last-child{text-align:right}
+#markets .open span:first-of-type{color:var(--up);font-weight:600}
+#markets .pre span:first-of-type,#markets .post span:first-of-type,#markets .lunch span:first-of-type{color:var(--chop);font-weight:600}
+@media(max-width:1180px){
+header{flex-wrap:wrap}
+#fund{flex:1}
+.alerts{order:3;flex:1 0 100%;height:200px}
+}
 .phone{display:none}
 /* Phones and touch tablets: each holding becomes a block instead of a wide table row. */
 @media (max-width:700px),(max-width:1180px) and (pointer:coarse){
@@ -82,7 +114,16 @@ td:nth-child(n+5){display:none}
 @media(max-width:700px){
 main{padding:14px max(12px,env(safe-area-inset-right)) 32px max(12px,env(safe-area-inset-left))}
 header{gap:10px;margin-bottom:12px}
-header>*{width:100%}
+/* Tickers come before the world markets, which move below the list. */
+main{display:flex;flex-direction:column}
+header,.side{display:contents}
+main>*{order:4}
+#fund{order:1}.side .status{order:2;margin:10px 0}.alerts{order:3;flex:none;margin-bottom:12px}
+#markets{order:5;margin-top:16px}footer{order:6}
+.alerts{height:190px;font-size:15px}
+.bar button{min-height:40px;font-size:14px}
+#newskeys input{font-size:16px;min-height:40px;flex:1 0 40%}
+#markets{font-size:13px}
 h1{font-size:26px}
 /* Close on the left, pre-market or after-hours on the right. */
 #fund{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:14px}

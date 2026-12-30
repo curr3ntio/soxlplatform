@@ -89,25 +89,29 @@ const COLS = [
   ["target", "Analyst price target", h => `<span class="target">${usd(h.target)}</span>${has(h.upside) ? `<span class="sub">(${num(Math.abs(h.upside))}% ${h.upside < 0 ? "downside" : "upside"})</span>` : ""}`],
 ];
 
-// By the clock only: holidays and early closes are not known here.
-function marketNow() {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
-  const m = p.hour * 60 + +p.minute;
-  if (/^S/.test(p.weekday) || m < 240 || m >= 1200) return "Market closed";
-  return m < 570 ? "Pre-market hours" : m < 960 ? "Market hours" : "After hours";
-}
+const SESSION = { pre: "Pre-market hours", open: "Market hours", post: "After hours", closed: "Market closed" };
 
-function renderFund() {
+function fundView() {
   let f = data.fund;
-  const sign = v => (v < 0 ? "-" : "+") + num(Math.abs(v)), t = Live.get(f);
+  const t = Live.get(f);
   if (t) {
     const base = Live.base(f, t.time), change = t.price - base, changePct = change / base * 100;
     const time = new Date(t.time).toISOString(), session = Live.session(t.time);
     f = session === "regular" ? { ...f, price: t.price, change, changePct, time, open: true, ext: null }
       : { ...f, open: false, ext: { label: session === "pre" ? "Pre-market" : "After hours", price: t.price, change, changePct, time } };
   }
-  const now = marketNow();
-  $("fund").innerHTML = `<h1>${esc(f.symbol)}${now ? ` <span class="session">${now}</span>` : ""}</h1><p class="mute">${esc(f.name)}</p>
+  return f;
+}
+
+function alertPrices(rows) {
+  const f = fundView(), latest = f.ext || f;
+  Alerts.prices(rows.map(h => ({ symbol: h.symbol, price: h.price, pct: h.dayPct })), { symbol: f.symbol, price: latest.price, pct: latest.changePct });
+}
+
+function renderFund() {
+  const f = fundView(), sign = v => (v < 0 ? "-" : "+") + num(Math.abs(v));
+  const now = SESSION[Markets.state("us").kind];
+  $("fund").innerHTML = `<h1>${esc(f.symbol)} <span class="session">${now}</span></h1><p class="mute">${esc(f.name)}</p>
     <p class="big">${usd(f.price)} <span class="${dir(f.change)}">${sign(f.change)} (${sign(f.changePct)}%)</span></p>
     <p class="mute">${f.open ? "Market open" : "At close"}: ${stamp(f.time)}</p>` +
     (f.ext ? `<p class="ext"><b class="extprice">${usd(f.ext.price)}</b> <span class="${dir(f.ext.change)}">${sign(f.ext.change)} (${sign(f.ext.changePct)}%)</span><br><span class="mute">${esc(f.ext.label)}: ${stamp(f.ext.time)}</span></p>` : "");
@@ -139,6 +143,7 @@ function tick(moved) {
     paint(tr.cells[1], h);
   }
   renderTally(rows);
+  alertPrices(rows);
   status();
 }
 
@@ -158,6 +163,8 @@ function render() {
   $("sort").innerHTML = COLS.map(([k, label]) => `<option value="${k}"${k === key ? " selected" : ""}>${heading(k, label)}</option>`).join("");
   $("rows").innerHTML = rows.map(h => `<tr role="row" data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td role="cell" data-label="${heading(c[0], c[1])}">${c[2](h)}</td>`).join("")}</tr>`).join("");
 
+  Alerts.start(data.holdings);
+  alertPrices(rows);
   rows.forEach((h, i) => paint($("rows").rows[i].cells[1], h));
   renderTally(rows);
   $("foot").textContent = `${Live.on ? "Price box: green after a rise, red after a fall, stronger when the last few changes keep going one way, orange when they go up and down without getting anywhere. " : ""}Times are New York time (ET). The “Since” time is ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
@@ -252,5 +259,8 @@ function startLive() {
   Live.start([data.fund.symbol, ...data.holdings.map(h => h.symbol)], tick);
   render();
 }
+const drawMarkets = () => { $("markets").innerHTML = Markets.html(); };
+drawMarkets();
+setInterval(drawMarkets, 10000);
 setInterval(load, 60000);
 load().then(() => { if (Live.wanted() && data) startLive(); });

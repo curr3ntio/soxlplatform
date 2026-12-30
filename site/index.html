@@ -11,13 +11,27 @@
 <main>
   <header>
     <section id="fund" aria-live="polite"></section>
-    <section class="status">
+    <section class="alerts" aria-label="Alerts">
+      <div class="bar"><h2>Alerts</h2><button id="sound" type="button"></button><button id="instant" type="button"></button></div>
+      <form id="newskeys" hidden>
+        <p>Instant news needs a free <a href="https://app.alpaca.markets/signup" target="_blank" rel="noopener">Alpaca</a> account. Use paper trading keys, never live trading ones. They are saved only in this browser and sent only to Alpaca.</p>
+        <input id="alpacakey" aria-label="Alpaca API key" placeholder="API key" autocomplete="off" spellcheck="false" required>
+        <input id="alpacasecret" type="password" aria-label="Alpaca secret key" placeholder="Secret key" autocomplete="off" required>
+        <button type="submit">Connect</button>
+      </form>
+      <ol id="alerts" role="log" tabindex="0"></ol>
+      <p id="newsinfo"></p>
+    </section>
+    <section class="side">
+    <ul id="markets" aria-label="World markets"></ul>
+    <div class="status">
       <p id="updated">Loading prices…</p>
       <p id="tally"></p>
       <div class="actions">
         <button id="live" type="button">Go live</button>
         <button id="refresh" type="button">Refresh</button>
       </div>
+    </div>
     </section>
   </header>
   <p id="notice" role="status" hidden></p>
@@ -37,6 +51,8 @@
   </div>
   <footer id="foot"></footer>
 </main>
+<script src="markets.js"></script>
+<script src="alerts.js"></script>
 <script src="live.js"></script>
 <script src="app.js"></script>
 </body>

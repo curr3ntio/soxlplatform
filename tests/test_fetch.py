@@ -50,6 +50,10 @@ class T(unittest.TestCase):
         self.assertEqual(got["weeks"], [[8 * d, 2], [11 * d, 3]])
         self.assertEqual(len(got["days"]), 3)
 
+    def test_news_without_publisher_or_tickers(self):
+        raw = json.dumps(dict(news=[dict(uuid="1", title="Micron up", link="https://x", providerPublishTime=5)]))
+        self.assertEqual(f.parse_news(raw), [dict(id="1", headline="Micron up", url="https://x", source="", time=5, symbols=[])])
+
     def test_overnight_trade_is_still_after_hours(self):
         q = dict(regular=100, previous=90, last=101, period=dict(regular=dict(start=9e9, end=9e9)))
         label = lambda gap: f.fund_view(dict(name="x"), {**q, "regular_time": 1000, "last_time": 1000 + gap * 3600})["ext"]["label"]

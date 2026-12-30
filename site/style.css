@@ -20,8 +20,12 @@ h1{margin:0;font-size:32px;line-height:1.1;white-space:nowrap}
 .go-up .burst b{animation:rise 3.2s both ease-out}.go-down .burst b{animation:sink 3.2s both ease-out}
 .burst i{animation:spark .9s 2 ease-out}
 }
+.banner{display:block;width:100%;margin:0 0 14px;padding:10px 14px;border-radius:8px;background:color-mix(in srgb,var(--chop) 30%,var(--bg));font-size:15px}
+#update{background:color-mix(in srgb,var(--link) 22%,var(--bg))}
 .confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:10;contain:strict}
 .confetti i{position:absolute;top:-60px;font-style:normal;line-height:1;will-change:transform;animation:fall 3s both cubic-bezier(.3,.2,.7,1)}
+.confetti.still i{animation-name:glow}
+@keyframes glow{0%,100%{opacity:0}20%,70%{opacity:1}}
 @keyframes fall{85%{opacity:1}100%{opacity:0;transform:translate3d(var(--x),calc(100vh + 80px),0) rotate(var(--turn))}}
 @keyframes hop{40%{transform:translateY(-12px) scale(1.12)}}
 @keyframes drop{30%{transform:translateY(9px) rotate(-9deg)}60%{transform:translateY(4px) rotate(7deg)}}
@@ -171,6 +175,7 @@ header{gap:10px;margin-bottom:12px}
 main{display:flex;flex-direction:column}
 header,.side{display:contents}
 main>*{order:4}
+.banner{order:0}
 #fund{order:1}.side .status{order:2;margin:10px 0}.alerts{order:3;flex:none;margin-bottom:12px}
 .markets{order:5;margin-top:16px}footer{order:6}
 .alerts{height:290px;font-size:15px}

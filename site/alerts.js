@@ -4,13 +4,15 @@ const Alerts = (() => {
   const KEEP = 60, DAY = 864e5, KEYS = "alpaca-news";
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
   let items = read("alerts", []).filter(a => Date.now() - a.t < DAY), seen = new Set(read("news-seen", []));
-  let names = [], sound = localStorage.getItem("sound") !== "off", audio, unread = 0;
+  let names = [], sound = localStorage.getItem("sound-choice") !== "off", audio, unread = 0;
   let checked = null, ws, retry, wait = 1000, instant = "off";
 
   // ---- sound: browsers stay silent until the person has clicked or tapped the page once
+  let greeted = false;
   function unlock() {
-    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); loadOwn(); }
-    if (audio.state !== "running") audio.resume().then(controls, () => {});
+    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); audio.onstatechange = controls; loadOwn(); }
+    // One ping confirms that sound works once the first click has allowed it.
+    if (audio.state !== "running") audio.resume().then(() => { controls(); if (!greeted) { greeted = true; ping(); } }, () => {});
     controls();
   }
   // Break sounds, as { up, down }: the site's own files, and any the visitor chose, kept in this browser.
@@ -39,8 +41,9 @@ const Alerts = (() => {
     up: [[523, 0, "triangle"], [659, 0.13, "triangle"], [784, 0.26, "triangle"], [1047, 0.39, "triangle"]],
     down: [[440, 0, "triangle"], [330, 0.2, "triangle"], [220, 0.4, "triangle"]],
   };
+  const audible = () => sound && !!audio && audio.state === "running";
   function ping(name = "news", delay = 0) {
-    if (!sound || !audio || audio.state !== "running") return;
+    if (!audible()) return;
     if (own[name] || standard[name]) {
       const s = audio.createBufferSource();
       s.buffer = own[name] || standard[name];
@@ -90,6 +93,7 @@ const Alerts = (() => {
   function controls() {
     const muted = sound && (!audio || audio.state !== "running");
     $("sound").textContent = !sound ? "Sound off" : muted ? "Click to enable sound" : "Sound on";
+    if (muted) $("muted").hidden = false; else setTimeout(() => { $("muted").hidden = !sound || audible(); }, 600); // stay put until the click is over
     $("sound").setAttribute("aria-pressed", String(sound));
     $("instant").textContent = instant === "off" ? "Instant news" : "Stop instant news";
     $("newsinfo").textContent = { on: "News: live from Alpaca", connecting: "News: connecting to Alpaca…", bad: "News: Alpaca rejected the keys" }[instant]
@@ -234,6 +238,7 @@ const Alerts = (() => {
       unlock(); await audio.resume(); await loaded; ping(b.dataset.sound);
       if (b.dataset.sound === "up") confetti("😎", true);
     });
+    unlock(); // works without a click where the browser allows it
     draw(); poll(); connect();
     setInterval(poll, 60000);
     ["pointerdown", "keydown"].forEach(e => document.addEventListener(e, unlock));
@@ -242,11 +247,17 @@ const Alerts = (() => {
       unread = 0; document.title = "SOXL holdings tracker";
       poll();
     });
+    $("muted").addEventListener("click", unlock);
+    // Pressing the mouse button already unlocks sound, so note how it was before that. Without
+    // this, releasing it a moment later would switch the sound straight off again.
+    let wasMuted = false;
+    ["pointerdown", "keydown"].forEach(e => $("sound").addEventListener(e, () => { wasMuted = !audible(); }));
     $("sound").addEventListener("click", async () => {
       // The first click only unlocks sound; later clicks switch it.
-      if (sound && $("sound").textContent === "Sound on") sound = false;
+      if (sound && wasMuted) unlock();
+      else if (sound) sound = false;
       else { sound = true; unlock(); await audio.resume(); ping(); }
-      localStorage.setItem("sound", sound ? "on" : "off");
+      localStorage.setItem("sound-choice", sound ? "on" : "off");
       controls();
     });
     $("choose").addEventListener("click", () => {
@@ -279,5 +290,5 @@ const Alerts = (() => {
       e.target.reset(); e.target.hidden = true; connect();
     });
   }
-  return { start, prices, type };
+  return { start, prices, type, audible };
 })();

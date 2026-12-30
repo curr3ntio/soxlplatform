@@ -133,30 +133,39 @@ function alertPrices(rows) {
   Alerts.prices(rows.map(h => ({ symbol: h.symbol, price: h.price, pct: h.dayPct, tech: h.tech })), { symbol: f.symbol, price: latest.price, pct: latest.changePct, tech: technical(f.levels, latest.price) });
 }
 
-// Plays an effect at each new whole percent since the last close. After +3% the next one is
-// at +4% or +2%, so a price hovering around +3% does not repeat it.
-let stepAt = null, stepBase = null;
+// Plays an effect whenever SOXL crosses a whole percent since the last close, up or down.
+// Crossing back over the same line needs another 0.3% beyond it, so hovering there does not repeat it.
+let steps = null; // { base, cell: whole percent below the price, line: last one crossed }
+try { // carry on after a reload, so a step crossed meanwhile is not lost
+  const saved = JSON.parse(sessionStorage.getItem("steps"));
+  if (saved && Date.now() - saved.at < 6e5) steps = saved;
+} catch { /* start fresh */ }
 function milestone(pct, base) {
   if (!has(pct)) return;
-  if (stepBase === null || Math.abs(base / stepBase - 1) > 0.001) { stepBase = base; stepAt = Math.trunc(pct); return; }
-  if (pct < stepAt + 1 && pct > stepAt - 1) return;
-  const up = pct > stepAt;
-  stepAt = up ? Math.floor(pct) : Math.ceil(pct);
-  celebrate(up ? "up" : "down", `${stepAt > 0 ? "+" : stepAt < 0 ? "−" : ""}${Math.abs(stepAt)}%`);
+  let crossed = null;
+  // The close can be corrected by a few cents; only a real change starts over.
+  if (!steps || Math.abs(base / steps.base - 1) > 0.005) steps = { base, cell: Math.floor(pct), line: null };
+  const { cell, line } = steps;
+  if (pct >= cell + 1 + (line === cell + 1 ? 0.3 : 0)) { steps.cell = Math.floor(pct); steps.line = steps.cell; crossed = "up"; }
+  else if (pct <= cell - (line === cell ? 0.3 : 0)) { steps.cell = Math.ceil(pct) - 1; steps.line = steps.cell + 1; crossed = "down"; }
+  steps.at = Date.now();
+  sessionStorage.setItem("steps", JSON.stringify(steps));
+  if (crossed) celebrate(crossed, `${steps.line > 0 ? "+" : steps.line < 0 ? "−" : ""}${Math.abs(steps.line)}%`);
 }
 let effect;
 // 80 icons falling over the page. One shower at a time: another icon waits its turn, the same
 // one is skipped, and a preview starts over.
-let shower = null, waiting = null;
+let shower = null, waiting = null, missed = null;
 function confetti(icon, preview) {
-  if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (document.hidden) { waiting = icon; return; } // shown when the page is looked at again
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches; // fade in place instead of falling
   if (shower && !preview) { if (icon !== shower.icon) waiting = icon; return; }
   if (shower) { clearTimeout(shower.timer); shower.box.remove(); waiting = null; }
   const box = document.createElement("div"), rand = (a, b) => a + Math.random() * (b - a);
-  box.className = "confetti";
+  box.className = still ? "confetti still" : "confetti";
   box.setAttribute("aria-hidden", "true");
   box.innerHTML = Array.from({ length: 80 }, (_, i) =>
-    `<i style="left:${(i * 1.25 + rand(-1, 1)).toFixed(1)}%;font-size:${rand(18, 40).toFixed(0)}px;--x:${rand(-90, 90).toFixed(0)}px;--turn:${rand(-540, 540).toFixed(0)}deg;animation-duration:${rand(2.4, 4).toFixed(2)}s;animation-delay:${rand(0, 1.2).toFixed(2)}s">${icon}</i>`).join("");
+    `<i style="${still ? `top:${rand(0, 95).toFixed(0)}%;` : ""}left:${(i * 1.25 + rand(-1, 1)).toFixed(1)}%;font-size:${rand(18, 40).toFixed(0)}px;--x:${rand(-90, 90).toFixed(0)}px;--turn:${rand(-540, 540).toFixed(0)}deg;animation-duration:${rand(2.4, 4).toFixed(2)}s;animation-delay:${rand(0, 1.2).toFixed(2)}s">${icon}</i>`).join("");
   document.body.append(box);
   shower = { icon, box, timer: setTimeout(() => {
     box.remove(); shower = null;
@@ -167,6 +176,7 @@ function confetti(icon, preview) {
 let shown = ["up", "+1%"]; // the last effect played, for the E key
 function celebrate(way, text, preview) {
   shown = [way, text];
+  if (document.hidden) { missed = [way, text]; return; }
   const icon = way === "up" ? "🚀" : "📉";
   confetti(icon, preview);
   const t = $("ticker");
@@ -287,6 +297,8 @@ async function checkVersion() {
     const r = await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" });
     const latest = r.ok ? (await r.text()).trim() : mine;
     if (latest === mine || sessionStorage.getItem("reloaded-for") === latest) return;
+    // A reload can silence sound until the next click, so while sound is on, ask first.
+    if (Alerts.audible()) { $("update").hidden = false; return; }
     sessionStorage.setItem("reloaded-for", latest);
     location.reload();
   } catch (e) { console.error("version check failed", e); }
@@ -322,6 +334,9 @@ setDetails(localStorage.getItem("details") === "on");
 // Phones drop connections while locked or in another app.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
+  const late = missed, icon = waiting;
+  missed = null;
+  if (late) celebrate(...late); else if (icon && !shower) { waiting = null; confetti(icon); }
   Live.wake();
   load();
 });
@@ -338,6 +353,7 @@ $("steps").addEventListener("change", e => {
   localStorage.setItem("trend-step", step);
   if (data) render(); else stepHint();
 });
+$("update").addEventListener("click", () => location.reload());
 renderSteps();
 $("refresh").addEventListener("click", () => { if (Live.on) { Live.restart(); render(); } else load(); });
 $("live").addEventListener("click", () => {

@@ -133,10 +133,44 @@ function alertPrices(rows) {
   Alerts.prices(rows.map(h => ({ symbol: h.symbol, price: h.price, pct: h.dayPct, tech: h.tech })), { symbol: f.symbol, price: latest.price, pct: latest.changePct, tech: technical(f.levels, latest.price) });
 }
 
+// Plays an effect at each new whole percent since the last close. After +3% the next one is
+// at +4% or +2%, so a price hovering around +3% does not repeat it.
+let stepAt = null, stepBase = null;
+function milestone(pct, base) {
+  if (!has(pct)) return;
+  if (stepBase === null || Math.abs(base / stepBase - 1) > 0.001) { stepBase = base; stepAt = Math.trunc(pct); return; }
+  if (pct < stepAt + 1 && pct > stepAt - 1) return;
+  const up = pct > stepAt;
+  stepAt = up ? Math.floor(pct) : Math.ceil(pct);
+  celebrate(up ? "up" : "down", `${stepAt > 0 ? "+" : stepAt < 0 ? "−" : ""}${Math.abs(stepAt)}%`);
+}
+let effect;
+function celebrate(way, text) {
+  const t = $("ticker");
+  clearTimeout(effect);
+  t.querySelector(".burst")?.remove();
+  t.classList.remove("go-up", "go-down");
+  void t.offsetWidth; // restart the animation
+  const b = document.createElement("span");
+  b.className = "burst";
+  b.setAttribute("aria-hidden", "true");
+  b.innerHTML = `<b>${way === "up" ? "🚀" : "📉"} ${text}</b>` + Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg;--r:${50 + i % 3 * 22}px"></i>`).join("");
+  t.append(b);
+  t.classList.add("go-" + way);
+  effect = setTimeout(() => { t.classList.remove("go-up", "go-down"); b.remove(); }, 3200);
+}
+let demo = "down";
+$("ticker").addEventListener("click", () => { demo = demo === "up" ? "down" : "up"; celebrate(demo, demo === "up" ? "+1%" : "−1%"); });
+
 function renderFund() {
   const f = fundView(), sign = v => (v < 0 ? "-" : "+") + num(Math.abs(v));
   const now = SESSION[Markets.state("us").kind];
-  $("fund").innerHTML = `<h1>${esc(f.symbol)} <span class="session">${now}</span></h1><p class="mute">${esc(f.name)}</p>
+  // The title is not redrawn with the prices, so its effect can play to the end.
+  if (!$("ticker").children.length) $("ticker").innerHTML = `<span class="sr">${esc(f.symbol)}</span>` + [...f.symbol].map((c, i) => `<i aria-hidden="true" style="--i:${i}">${esc(c)}</i>`).join("");
+  $("session").textContent = now;
+  const latest = f.ext || f;
+  milestone(latest.changePct, latest.price - latest.change);
+  $("fundbody").innerHTML = `<p class="mute">${esc(f.name)}</p>
     <p class="big">${usd(f.price)} <span class="${dir(f.change)}">${sign(f.change)} (${sign(f.changePct)}%)</span></p>
     <p class="mute">${f.open ? "Market open" : "At close"}: ${stamp(f.time)}</p>` +
     (f.ext ? `<p class="ext"><b class="extprice">${usd(f.ext.price)}</b> <span class="${dir(f.ext.change)}">${sign(f.ext.change)} (${sign(f.ext.changePct)}%)</span><br><span class="mute">${esc(f.ext.label)}: ${stamp(f.ext.time)}</span></p>` : "") +

@@ -47,8 +47,55 @@ legend{float:left;padding:0;font-weight:600}
 #steps input:focus-visible+span{outline:2px solid var(--link);outline-offset:-3px}
 span.spark{height:32px}
 .spark{display:block;margin:5px 0 0 auto;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.spark polyline{stroke:currentColor}
+.spark polyline{stroke:currentColor;vector-effect:non-scaling-stroke}
 .check{font-weight:600}
 .buy,.target{color:var(--teal)}.target{font-weight:600}
 footer{margin-top:18px;font-size:13px;max-width:80ch}
-@media(max-width:600px){main{padding:16px 12px}.status{text-align:left}.actions{justify-content:flex-start}td:first-child small{max-width:96px}th,td{padding:9px}}
+.phone{display:none}
+/* Phones and touch tablets: each holding becomes a block instead of a wide table row. */
+@media (max-width:700px),(max-width:1180px) and (pointer:coarse){
+.actions button,#more,#sort{min-height:44px}
+#steps span{padding:12px 11px}
+.phone{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;margin-bottom:8px}
+.phone label{white-space:nowrap;display:flex;align-items:center;gap:8px;min-width:0}
+#more,#sort{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 10px}
+#more{white-space:nowrap}
+#sort{font-size:16px;min-width:0;width:100%}
+.scroll{overflow:visible}
+table{display:block}
+tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));column-gap:36px}
+thead{display:none}
+tbody tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-content:start;gap:8px 12px;padding:12px 0;border-top:1px solid var(--line)}
+td,td:first-child{display:block;position:static;padding:0;border:0;text-align:left;white-space:normal;grid-column:span 2;font-size:15px}
+td:nth-child(-n+4){grid-column:span 3}
+td:first-child{align-self:center;font-size:18px}
+td:first-child small{max-width:none}
+td:nth-child(2){text-align:right;font-size:18px;font-weight:600;padding:6px 10px;border-radius:6px}
+td:nth-child(2) .when{width:auto;font-weight:400}
+td:nth-child(4){text-align:right}
+td:nth-child(n+3)::before{content:attr(data-label);display:block;font-size:12px;color:var(--mute)}
+td:has(.own)::before{display:none}
+td:nth-child(n+5){display:none}
+.details td:nth-child(n+5){display:block}
+.spark{width:100%}
+}
+@media(max-width:700px){
+main{padding:14px max(12px,env(safe-area-inset-right)) 32px max(12px,env(safe-area-inset-left))}
+header{gap:10px;margin-bottom:12px}
+header>*{width:100%}
+h1{font-size:26px}
+/* Close on the left, pre-market or after-hours on the right. */
+#fund{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:14px}
+#fund h1,#fund h1+p{grid-column:1/-1}
+#fund .big{font-size:22px;margin-top:8px}
+#fund .big span{font-size:14px;display:block}
+.ext{grid-column:2;grid-row:3/span 2;margin-top:8px;padding:6px 10px}
+.ext .extprice{display:block}
+.status{text-align:left;max-width:none}
+.actions{justify-content:flex-start;margin-top:6px}
+.trend{gap:4px;margin-bottom:8px}
+.trend legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.trend fieldset,#steps{width:100%}
+#steps label{flex:1;text-align:center}
+#steps span{padding:12px 2px}
+}

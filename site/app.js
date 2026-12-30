@@ -52,7 +52,7 @@ function spark(h) {
     if (run && run.d === d) run.pts.push(xy[i]); else runs.push({ d, pts: [xy[i - 1], xy[i]] });
   }
   const label = `${TRENDS[step][1]}: started ${usd(v[0])}, low ${usd(lo)}, high ${usd(hi)}, latest ${usd(v.at(-1))}, ${v.at(-1) < v[0] ? "down" : "up"} ${num(Math.abs(v.at(-1) / v[0] - 1) * 100)}%`;
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}"><title>${label}</title><rect width="${W}" height="${H}" fill="none" pointer-events="all"/>${runs.map(r => `<polyline class="${r.d}" points="${r.pts.join(" ")}"/>`).join("")}</svg>`;
+  return `<svg class="spark" preserveAspectRatio="none" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}"><title>${label}</title><rect width="${W}" height="${H}" fill="none" pointer-events="all"/>${runs.map(r => `<polyline class="${r.d}" points="${r.pts.join(" ")}"/>`).join("")}</svg>`;
 }
 
 // Derived figures: "check" compares with the previous price refresh, "day" with the last close.
@@ -155,7 +155,8 @@ function render() {
   });
   $("head").innerHTML = COLS.map(([k, label]) =>
     `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${heading(k, label)}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
-  $("rows").innerHTML = rows.map(h => `<tr data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
+  $("sort").innerHTML = COLS.map(([k, label]) => `<option value="${k}"${k === key ? " selected" : ""}>${heading(k, label)}</option>`).join("");
+  $("rows").innerHTML = rows.map(h => `<tr role="row" data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td role="cell" data-label="${heading(c[0], c[1])}">${c[2](h)}</td>`).join("")}</tr>`).join("");
 
   rows.forEach((h, i) => paint($("rows").rows[i].cells[1], h));
   renderTally(rows);
@@ -208,11 +209,31 @@ async function load() {
   $("refresh").disabled = false;
 }
 
+// Phones have no column headings to tap, so they get a list and a details button.
+const firstDir = k => k === "symbol" || k === "consensus" ? 1 : -1;
+$("sort").addEventListener("change", e => {
+  sort = { key: e.target.value, dir: firstDir(e.target.value) };
+  render();
+});
+function setDetails(on) {
+  document.body.classList.toggle("details", on);
+  $("more").textContent = on ? "Hide details" : "Show details";
+  $("more").setAttribute("aria-pressed", String(on));
+  localStorage.setItem("details", on ? "on" : "off");
+}
+$("more").addEventListener("click", () => setDetails(!document.body.classList.contains("details")));
+setDetails(localStorage.getItem("details") === "on");
+// Phones drop connections while locked or in another app.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  Live.wake();
+  load();
+});
 $("head").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
   const k = b.dataset.key;
-  sort = { key: k, dir: sort.key === k ? -sort.dir : k === "symbol" || k === "consensus" ? 1 : -1 };
+  sort = { key: k, dir: sort.key === k ? -sort.dir : firstDir(k) };
   render();
   document.querySelector(`[data-key="${k}"]`).focus();
 });

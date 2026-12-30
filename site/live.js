@@ -178,6 +178,13 @@ const Live = (() => {
       localStorage.removeItem(STORE);
       last = {}; moved = new Map();
     },
+    wake() {
+      if (!api.on || (state === "open" && Date.now() - lastMessage < 5000)) return;
+      clearTimeout(retry);
+      const socket = ws; ws = null; wait = 1000;
+      if (socket) socket.close();
+      connect();
+    },
     restart() {
       api.since = new Date().toISOString();
       for (const s in last) last[s].first = last[s].price;

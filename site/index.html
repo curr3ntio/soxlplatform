@@ -2,7 +2,7 @@
 <html lang="en" data-version="dev">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SOXL holdings tracker</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 2l6 11H2z' fill='%23198754'/></svg>">
 <link rel="stylesheet" href="style.css">
@@ -25,8 +25,12 @@
     <fieldset><legend>Trend line step</legend><div id="steps"></div></fieldset>
     <p id="hint" class="mute" role="status"></p>
   </div>
+  <div class="phone">
+    <label>Sort by <select id="sort"></select></label>
+    <button id="more" type="button" aria-pressed="false">Show details</button>
+  </div>
   <div class="scroll" tabindex="0" role="region" aria-label="SOXL top holdings">
-    <table>
+    <table role="table">
       <thead><tr id="head"></tr></thead>
       <tbody id="rows"></tbody>
     </table>

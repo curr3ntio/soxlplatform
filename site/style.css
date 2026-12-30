@@ -20,6 +20,9 @@ h1{margin:0;font-size:32px;line-height:1.1;white-space:nowrap}
 .go-up .burst b{animation:rise 3.2s both ease-out}.go-down .burst b{animation:sink 3.2s both ease-out}
 .burst i{animation:spark .9s 2 ease-out}
 }
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:10;contain:strict}
+.confetti i{position:absolute;top:-60px;font-style:normal;line-height:1;will-change:transform;animation:fall 3s both cubic-bezier(.3,.2,.7,1)}
+@keyframes fall{85%{opacity:1}100%{opacity:0;transform:translate3d(var(--x),calc(100vh + 80px),0) rotate(var(--turn))}}
 @keyframes hop{40%{transform:translateY(-12px) scale(1.12)}}
 @keyframes drop{30%{transform:translateY(9px) rotate(-9deg)}60%{transform:translateY(4px) rotate(7deg)}}
 @keyframes rise{0%{opacity:0;transform:translateY(26px) scale(.6)}15%{opacity:1;transform:translateY(0) scale(1.1)}22%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-22px)}}

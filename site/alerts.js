@@ -219,6 +219,7 @@ const Alerts = (() => {
       out.push({ kind: "summary", t: now, text: `${up} up, ${down} down since last close. Strongest ${known[0].symbol} ${signed(known[0].pct)}, weakest ${known.at(-1).symbol} ${signed(known.at(-1).pct)}. SOXL ${signed(fund.pct)}.` });
     }
     add(out, sounds.length && sounds);
+    if (sounds.includes("up")) confetti("😎");
   }
 
   function start(holdings) {
@@ -226,11 +227,12 @@ const Alerts = (() => {
     names = holdings.map(h => ({ symbol: h.symbol, re: terms(h) }));
     if (!first) return;
     $("legend").innerHTML = Object.keys(TYPES).map(k => `<span>${icon(k)} ${TYPES[k][0]}</span>`).join("")
-      + `<button type="button" data-sound="up" title="Play this sound"><b class="up">▲</b> Broke above ♪</button><button type="button" data-sound="down" title="Play this sound"><b class="down">▼</b> Broke below ♪</button>`;
+      + `<button type="button" data-sound="up" title="Play this sound and the confetti"><b class="up">▲</b> Broke above ♪</button><button type="button" data-sound="down" title="Play this sound"><b class="down">▼</b> Broke below ♪</button>`;
     $("legend").addEventListener("click", async e => {
       const b = e.target.closest("[data-sound]");
       if (!b) return;
       unlock(); await audio.resume(); await loaded; ping(b.dataset.sound);
+      if (b.dataset.sound === "up") confetti("😎", true);
     });
     draw(); poll(); connect();
     setInterval(poll, 60000);

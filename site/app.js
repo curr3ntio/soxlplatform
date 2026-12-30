@@ -145,9 +145,30 @@ function milestone(pct, base) {
   celebrate(up ? "up" : "down", `${stepAt > 0 ? "+" : stepAt < 0 ? "−" : ""}${Math.abs(stepAt)}%`);
 }
 let effect;
+// 80 icons falling over the page. One shower at a time: another icon waits its turn, the same
+// one is skipped, and a preview starts over.
+let shower = null, waiting = null;
+function confetti(icon, preview) {
+  if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (shower && !preview) { if (icon !== shower.icon) waiting = icon; return; }
+  if (shower) { clearTimeout(shower.timer); shower.box.remove(); waiting = null; }
+  const box = document.createElement("div"), rand = (a, b) => a + Math.random() * (b - a);
+  box.className = "confetti";
+  box.setAttribute("aria-hidden", "true");
+  box.innerHTML = Array.from({ length: 80 }, (_, i) =>
+    `<i style="left:${(i * 1.25 + rand(-1, 1)).toFixed(1)}%;font-size:${rand(18, 40).toFixed(0)}px;--x:${rand(-90, 90).toFixed(0)}px;--turn:${rand(-540, 540).toFixed(0)}deg;animation-duration:${rand(2.4, 4).toFixed(2)}s;animation-delay:${rand(0, 1.2).toFixed(2)}s">${icon}</i>`).join("");
+  document.body.append(box);
+  shower = { icon, box, timer: setTimeout(() => {
+    box.remove(); shower = null;
+    const next = waiting; waiting = null;
+    if (next) confetti(next);
+  }, 5300) };
+}
 let shown = ["up", "+1%"]; // the last effect played, for the E key
-function celebrate(way, text) {
+function celebrate(way, text, preview) {
   shown = [way, text];
+  const icon = way === "up" ? "🚀" : "📉";
+  confetti(icon, preview);
   const t = $("ticker");
   clearTimeout(effect);
   t.querySelector(".burst")?.remove();
@@ -156,16 +177,16 @@ function celebrate(way, text) {
   const b = document.createElement("span");
   b.className = "burst";
   b.setAttribute("aria-hidden", "true");
-  b.innerHTML = `<b>${way === "up" ? "🚀" : "📉"} ${text}</b>` + Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg;--r:${50 + i % 3 * 22}px"></i>`).join("");
+  b.innerHTML = `<b>${icon} ${text}</b>` + Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg;--r:${50 + i % 3 * 22}px"></i>`).join("");
   t.append(b);
   t.classList.add("go-" + way);
   effect = setTimeout(() => { t.classList.remove("go-up", "go-down"); b.remove(); }, 3200);
 }
 let demo = "down";
-$("ticker").addEventListener("click", () => { demo = demo === "up" ? "down" : "up"; celebrate(demo, demo === "up" ? "+1%" : "−1%"); });
+$("ticker").addEventListener("click", () => { demo = demo === "up" ? "down" : "up"; celebrate(demo, demo === "up" ? "+1%" : "−1%", true); });
 document.addEventListener("keydown", e => {
   if (e.key.toLowerCase() !== "e" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, select, textarea")) return;
-  if (data) celebrate(...shown);
+  if (data) celebrate(...shown, true);
 });
 
 function renderFund() {

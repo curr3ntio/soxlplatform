@@ -72,8 +72,9 @@ function technical(l, price) {
 function levelsView(t, price) {
   if (!t) return `<span class="flat">–</span>`;
   const line = (name, p, none) => `<span class="lv"><i>${name}</i> ${has(p) ? `${usd(p)} <small>${num(Math.abs(p / price - 1) * 100, 1)}%</small>` : `<small>${none}</small>`}</span>`;
-  const sign = t.broke ? `<b class="sign ${t.broke.dir}">${t.broke.dir === "up" ? "▲ Broke above" : "▼ Broke below"} ${usd(t.broke.level)}</b>`
-    : t.testing ? `<b class="sign test">Close to ${t.testing}</b>` : "";
+  const sign = t.broke ? `<b class="sign broke ${t.broke.dir}">${t.broke.dir === "up" ? "▲ Broke above" : "▼ Broke below"} ${usd(t.broke.level)}</b>`
+    : t.testing === "resistance" ? `<b class="sign up">Close to upside break <span aria-hidden="true">😎</span></b>`
+    : t.testing ? `<b class="sign down">Close to downside break <span aria-hidden="true">😮\u200d💨</span></b>` : "";
   return sign + line("Resistance", t.resistance, "none, at 1-year high") + line("Support", t.support, "none, at 1-year low");
 }
 

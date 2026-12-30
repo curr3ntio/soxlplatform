@@ -53,7 +53,7 @@ span.spark{height:32px}
 .lv i{font-style:normal;color:var(--mute);font-size:13px;margin-right:auto}
 .lv small{color:var(--mute);font-size:13px;min-width:40px;text-align:right}
 .sign{display:block;width:max-content;max-width:100%;margin:0 0 3px auto;padding:1px 7px;border-radius:5px;font-size:13px;background:color-mix(in srgb,currentColor 16%,transparent)}
-.sign.test{color:var(--fg);background:color-mix(in srgb,var(--chop) 32%,transparent)}
+.sign.broke.up{background:var(--up);color:var(--bg)}.sign.broke.down{background:var(--down);color:var(--bg)}
 .fundlevels{margin-top:10px;max-width:290px}.fundlevels .sign{margin-left:0}
 #alerts .level{font-weight:600}
 .buy,.target{color:var(--teal)}.target{font-weight:600}

@@ -1,7 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const DATA = "data/quotes.json";
-let data = null, sort = { key: "weight", dir: -1 };
+let data = null, sort = { key: "weight", dir: -1 }, sortedAt = 0;
+try { sort = JSON.parse(localStorage.getItem("sort")) || sort; } catch { /* keep the default */ }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const num = (v, d = 2) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -234,6 +235,8 @@ function tick(moved) {
   const rows = data.holdings.map(derive), before = since;
   setSince(rows);
   if (since !== before) return render(); // the first live trade moves the starting time
+  // Live columns are put back in order every 10 seconds, so rows can be read in between.
+  if (["price", "check", "checkPct", "dayPct", "away", "marketCap"].includes(sort.key) && Date.now() - sortedAt > 1e4) return render();
   for (const h of rows) {
     const tr = moved.has(h.symbol) && document.querySelector(`tr[data-symbol="${CSS.escape(h.symbol)}"]`);
     if (!tr) continue;
@@ -245,6 +248,7 @@ function tick(moved) {
   status();
 }
 
+const written = {};
 function render() {
   renderFund();
   Etfs.load(data.etfs);
@@ -257,9 +261,22 @@ function render() {
     if (x == null || y == null) return (x == null) - (y == null);
     return (typeof x === "string" ? x.localeCompare(y) : x - y) * d;
   });
-  $("head").innerHTML = COLS.map(([k, label]) =>
-    `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${heading(k, label)}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
-  $("sort").innerHTML = COLS.map(([k, label]) => `<option value="${k}"${k === key ? " selected" : ""}>${k === "checkPct" && since ? `Change from ${start(since)}` : heading(k, label)}</option>`).join("");
+  // Rewritten only when something changed, so a list that is open or a heading in focus is left alone.
+  const put = (id, html) => { if (written[id] !== html) { $(id).innerHTML = html; written[id] = html; } };
+  const arrow = k => k === key ? `<span class="on">${d < 0 ? "↓" : "↑"}</span>` : `<span class="off">↕</span>`;
+  const button = (k, label) => `<button type="button" data-key="${k}" title="Sort. Click again to reverse."><b>${label}</b> ${arrow(k)}</button>`;
+  put("head", COLS.map(([k, label]) => {
+    const on = k === key || k === "checkPct" && key === "check";
+    return `<th scope="col" aria-sort="${on ? (d < 0 ? "descending" : "ascending") : "none"}">${k === "checkPct"
+      ? `${heading(k, label)}<span class="by">${button("checkPct", "By %")}${button("check", "By $")}</span>` : button(k, label)}</th>`;
+  }).join(""));
+  const from = since ? ` change from ${start(since)}` : " change";
+  const options = COLS.flatMap(([k, label]) => k === "checkPct" ? [[k, `%${from}`], ["check", `$${from}`]] : [[k, label]]);
+  put("sort", options.map(([k, label]) => `<option value="${k}">${label}</option>`).join(""));
+  $("sort").value = key;
+  const words = { symbol: ["Z to A", "A to Z"], consensus: ["Z to A", "A to Z"], away: ["Farthest", "Closest"] }[key] || ["Highest", "Lowest"];
+  $("dir").textContent = d < 0 ? `↓ ${words[0]}` : `↑ ${words[1]}`;
+  sortedAt = Date.now();
   $("rows").innerHTML = rows.map(h => `<tr role="row" data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td role="cell" data-label="${heading(c[0], c[1])}">${c[2](h)}</td>`).join("")}</tr>`).join("");
 
   Alerts.start(data.holdings);
@@ -320,9 +337,14 @@ async function load() {
 // Phones have no column headings to tap, so they get a list and a details button.
 const firstDir = k => ["symbol", "consensus", "away"].includes(k) ? 1 : -1;
 $("sort").addEventListener("change", e => {
-  sort = { key: e.target.value, dir: firstDir(e.target.value) };
-  render();
+  setSort(e.target.value, firstDir(e.target.value));
 });
+$("dir").addEventListener("click", () => setSort(sort.key, -sort.dir));
+function setSort(key, dir) {
+  sort = { key, dir };
+  localStorage.setItem("sort", JSON.stringify(sort));
+  if (data) render();
+}
 function setDetails(on) {
   document.body.classList.toggle("details", on);
   $("more").textContent = on ? "Hide details" : "Show details";
@@ -344,8 +366,7 @@ $("head").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
   const k = b.dataset.key;
-  sort = { key: k, dir: sort.key === k ? -sort.dir : firstDir(k) };
-  render();
+  setSort(k, sort.key === k ? -sort.dir : firstDir(k));
   document.querySelector(`[data-key="${k}"]`).focus();
 });
 $("steps").addEventListener("change", e => {

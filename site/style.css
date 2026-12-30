@@ -43,6 +43,9 @@ p{margin:0}
 .tone .when{color:var(--fg)}
 .rise{--tone:var(--up)}.fall{--tone:var(--down)}.chop{--tone:var(--chop)}
 .l1{--mix:32%}.l2{--mix:47%}.l3{--mix:62%}
+th .off{color:var(--mute);opacity:.6;font-weight:400}
+th .on{color:var(--link)}
+.by{display:flex;justify-content:flex-end;gap:12px;font-size:13px;margin-top:2px}
 .own{display:block;font-size:12px}
 .when{display:block;line-height:1.25;margin-top:3px;font-size:13px}
 .status{max-width:460px;font-size:14px;text-align:right;align-self:flex-end}
@@ -142,12 +145,12 @@ header{flex-wrap:wrap}
 .phone{display:none}
 /* Phones and touch tablets: each holding becomes a block instead of a wide table row. */
 @media (max-width:700px),(max-width:1180px) and (pointer:coarse){
-.actions button,#more,#sort{min-height:44px}
+.actions button,#more,#sort,#dir{min-height:44px}
 #steps span{padding:12px 11px}
 .phone{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;margin-bottom:8px}
-.phone label{white-space:nowrap;display:flex;align-items:center;gap:8px;min-width:0}
-#more,#sort{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 10px}
-#more{white-space:nowrap}
+.phone label{flex:1;white-space:nowrap;display:flex;align-items:center;gap:8px;min-width:0}
+#more,#sort,#dir{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 10px}
+#more,#dir{white-space:nowrap}
 #sort{font-size:16px;min-width:0;width:100%}
 .scroll{overflow:visible}
 table{display:block}
@@ -186,6 +189,7 @@ main>*{order:4}
 .markets{font-size:13px}
 h1{font-size:26px}
 #ticker{font-size:48px}
+.phone{flex-wrap:wrap}.phone label{flex:1 0 60%}#more{flex:1 0 100%;text-align:center}
 #fundbody{display:contents}
 /* Close on the left, pre-market or after-hours on the right. */
 #fund{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:14px}

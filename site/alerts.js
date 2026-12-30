@@ -13,11 +13,18 @@ const Alerts = (() => {
     if (audio.state !== "running") audio.resume().then(controls, () => {});
     controls();
   }
-  function ping() {
+  // Each sound is a list of [pitch, start in seconds, wave]. A break above climbs, a break below falls.
+  const SOUNDS = {
+    news: [[880, 0], [1320, 0.16]],
+    up: [[523, 0, "triangle"], [659, 0.13, "triangle"], [784, 0.26, "triangle"], [1047, 0.39, "triangle"]],
+    down: [[440, 0, "triangle"], [330, 0.2, "triangle"], [220, 0.4, "triangle"]],
+  };
+  function ping(name = "news", delay = 0) {
     if (!sound || !audio || audio.state !== "running") return;
-    [[880, 0], [1320, 0.16]].forEach(([freq, at]) => {
+    SOUNDS[name].forEach(([freq, start, wave = "sine"]) => {
+      const at = start + delay;
       const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
-      o.frequency.value = freq;
+      o.type = wave; o.frequency.value = freq;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.35, t + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
@@ -38,7 +45,7 @@ const Alerts = (() => {
     items = [...list.map(a => ({ ...a, got: fresh ? Date.now() : 0 })), ...items].sort((a, b) => b.t - a.t).slice(0, KEEP);
     localStorage.setItem("alerts", JSON.stringify(items));
     if (document.hidden) { unread += list.length; document.title = `(${unread}) SOXL holdings tracker`; }
-    if (loud) ping();
+    if (loud) [].concat(loud).forEach((name, i) => ping(name, i * 1.1));
     draw();
   }
   function when(ms) {
@@ -99,7 +106,7 @@ const Alerts = (() => {
       fresh.push({ kind: "news", t: n.t, text: n.headline, url: /^https:\/\//.test(n.url) ? n.url : "", src: n.source, syms });
     }
     localStorage.setItem("news-seen", JSON.stringify([...seen].slice(-400)));
-    add(fresh, !quiet && fresh.some(a => Date.now() - a.t < 36e5 && !opinion(a)), !quiet);
+    add(fresh, !quiet && fresh.some(a => Date.now() - a.t < 36e5 && !opinion(a)) && "news", !quiet);
   }
   async function poll() {
     try {
@@ -141,11 +148,12 @@ const Alerts = (() => {
   function decodeText(s) { const t = document.createElement("textarea"); t.innerHTML = s; return t.value; }
 
   // ---- price moves
+  const broken = read("levels-broken", {}); // furthest level already announced, by stock and direction
   let windows = {}, levels = {}, session = null, lastSummary = 0;
   const signed = v => (v < 0 ? "−" : "+") + num(Math.abs(v)) + "%";
   // rows: [{ symbol, price, pct }], pct being the change since the last close
   function prices(rows, fund) {
-    const kind = Markets.state("us").kind, now = Date.now(), out = [];
+    const kind = Markets.state("us").kind, now = Date.now(), out = [], sounds = [];
     if (kind !== session) { session = kind; windows = {}; levels = {}; }
     if (kind === "closed") return;
     const calm = kind === "open" ? 1 : 2; // thin trading outside regular hours needs a bigger move
@@ -166,20 +174,37 @@ const Alerts = (() => {
         out.push({ kind: "move", t: now, d: level > 0 ? "up" : "down", text: `${r.symbol} is now ${signed(r.pct)} since last close, at ${usd(r.price)}` });
       }
     }
+    for (const r of [fund, ...rows]) {
+      const b = r.tech && r.tech.broke, id = b && `${r.symbol} ${b.dir}`;
+      if (!b) continue;
+      // Once per level and trading day, so a price hovering around a level does not repeat it.
+      const old = broken[id];
+      if (old && old.day === r.tech.day && (b.dir === "up" ? b.level <= old.level : b.level >= old.level)) continue;
+      broken[id] = { day: r.tech.day, level: b.level };
+      localStorage.setItem("levels-broken", JSON.stringify(broken));
+      if (!sounds.includes(b.dir)) sounds.push(b.dir);
+      out.push({ kind: "level", t: now, d: b.dir, text: `${r.symbol} broke ${b.dir === "up" ? "above resistance" : "below support"} at ${usd(b.level)}, now ${usd(r.price)}` });
+    }
     const known = rows.filter(r => has(r.pct)).sort((a, b) => b.pct - a.pct);
     if (known.length && now - Math.max(lastSummary, ...items.filter(a => a.kind === "summary").map(a => a.t)) >= 9e5) {
       lastSummary = now;
       const up = known.filter(r => r.pct > 0).length, down = known.filter(r => r.pct < 0).length;
       out.push({ kind: "summary", t: now, text: `${up} up, ${down} down since last close. Strongest ${known[0].symbol} ${signed(known[0].pct)}, weakest ${known.at(-1).symbol} ${signed(known.at(-1).pct)}. SOXL ${signed(fund.pct)}.` });
     }
-    add(out, false);
+    add(out, sounds.length && sounds);
   }
 
   function start(holdings) {
     const first = !names.length;
     names = holdings.map(h => ({ symbol: h.symbol, re: terms(h) }));
     if (!first) return;
-    $("legend").innerHTML = Object.keys(TYPES).map(k => `<span>${icon(k)} ${TYPES[k][0]}</span>`).join("");
+    $("legend").innerHTML = Object.keys(TYPES).map(k => `<span>${icon(k)} ${TYPES[k][0]}</span>`).join("")
+      + `<button type="button" data-sound="up" title="Play this sound"><b class="up">▲</b> Broke above ♪</button><button type="button" data-sound="down" title="Play this sound"><b class="down">▼</b> Broke below ♪</button>`;
+    $("legend").addEventListener("click", async e => {
+      const b = e.target.closest("[data-sound]");
+      if (!b) return;
+      unlock(); await audio.resume(); ping(b.dataset.sound);
+    });
     draw(); poll(); connect();
     setInterval(poll, 60000);
     ["pointerdown", "keydown"].forEach(e => document.addEventListener(e, unlock));

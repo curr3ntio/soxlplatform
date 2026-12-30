@@ -76,8 +76,39 @@ def parse_holdings(raw):
 
 def history(sym):
     y = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1y&interval=1d"))["chart"]["result"][0]
-    points = [(t, round(c, 2)) for t, c in zip(y["timestamp"], y["indicators"]["quote"][0]["close"]) if c is not None]
-    return dict(yearGain=round((points[-1][1] / points[0][1] - 1) * 100, 2), **day_week(points))
+    q = y["indicators"]["quote"][0]
+    bars = [b for b in zip(y["timestamp"], q["high"], q["low"], q["close"]) if None not in b]
+    points = [(t, round(c, 2)) for t, _, _, c in bars]
+    return dict(yearGain=round((points[-1][1] / points[0][1] - 1) * 100, 2), levels=levels(bars), **day_week(points))
+
+
+def levels(bars, now=None):
+    """Support and resistance from a year of finished days, as (time, high, low, close).
+
+    A level is a swing high or low (the extreme of the 5 days on either side), or the
+    year's high or low. Levels within half a normal day's range of each other are merged.
+    """
+    ny = datetime.fromtimestamp(now or time.time(), ZoneInfo("America/New_York"))
+    if eastern_day(bars[-1][0]) == ny.date() and ny.hour * 60 + ny.minute < 975:  # today is not finished
+        bars = bars[:-1]
+    highs, lows = [b[1] for b in bars], [b[2] for b in bars]
+    inner = range(5, len(bars) - 5)
+    top, bottom = max(highs), min(lows)
+    swings = {("h", i): highs[i] for i in inner if highs[i] == max(highs[i - 5:i + 6])}
+    swings |= {("l", i): lows[i] for i in inner if lows[i] == min(lows[i - 5:i + 6])}
+    swings |= {("h", highs.index(top)): top, ("l", lows.index(bottom)): bottom}
+    # Average true range over 14 days: the size of a normal day's move.
+    ranges = [max(h, prev[3]) - min(l, prev[3]) for prev, (_, h, l, _) in zip(bars, bars[1:])][-14:]
+    size = sum(ranges) / len(ranges)
+    groups = []
+    for p in sorted(swings.values()):
+        if groups and p - groups[-1][0] <= size / 2:
+            groups[-1].append(p)
+        else:
+            groups.append([p])
+    price = lambda g: top if top in g else bottom if bottom in g else sum(g) / len(g)
+    return dict(day=str(eastern_day(bars[-1][0])), close=round(bars[-1][3], 2), range=round(size, 2),
+                points=[[round(price(g), 2), len(g)] for g in groups])
 
 
 def day_week(points):
@@ -133,7 +164,7 @@ def refresh(old):
     new, warn = json.loads(json.dumps(old)), []
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     known = {h["symbol"]: h for h in old["holdings"]}
-    daily = old.get("fundamentalsDate") != today or any("days" not in h for h in old["holdings"])
+    daily = old.get("fundamentalsDate") != today or any("levels" not in h for h in old["holdings"] + [old["fund"]])
     if daily:
         try:
             new["holdingsDate"], top = parse_holdings(get(f"https://www.direxion.com/holdings/{FUND}.csv"))
@@ -152,7 +183,7 @@ def refresh(old):
     symbols = [h["symbol"] for h in new["holdings"]]
     with ThreadPoolExecutor(4) as pool:
         quotes = list(pool.map(attempt, [(quote, s) for s in symbols + [FUND]]))
-        gains = list(pool.map(attempt, [(history, s) for s in symbols])) if daily else []
+        gains = list(pool.map(attempt, [(history, s) for s in symbols + [FUND]])) if daily else []
     for h, q in zip(new["holdings"], quotes):
         if q:
             apply_quote(h, q, old["generatedAt"])
@@ -160,15 +191,18 @@ def refresh(old):
         if g is not None:
             h.update(g)
     missed = [s for s, q in zip(symbols + [FUND], quotes) if not q]
-    missed_f = [s for s, g in zip(symbols, gains) if g is None]
+    missed_f = [s for s, g in zip(symbols + [FUND], gains) if g is None]
     if not any(quotes):
         raise SystemExit("No prices could be loaded; keeping the published data.")
     if quotes[-1]:
         new["fund"] = fund_view(old["fund"], quotes[-1])
+    found = gains[-1]["levels"] if gains and gains[-1] else old["fund"].get("levels")
+    if found:
+        new["fund"]["levels"] = found
     if missed:
         warn.append("Prices not updated for " + ", ".join(missed) + ".")
     if missed_f:
-        warn.append("Yearly gain and daily history not updated for " + ", ".join(missed_f) + ".")
+        warn.append("Yearly gain, support and resistance, and daily history not updated for " + ", ".join(missed_f) + ".")
     if daily and not missed_f:
         new["fundamentalsDate"] = today
     new.update(generatedAt=iso(time.time()), snapshot=False, warnings=warn)

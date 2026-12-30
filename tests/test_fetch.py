@@ -50,6 +50,22 @@ class T(unittest.TestCase):
         self.assertEqual(got["weeks"], [[8 * d, 2], [11 * d, 3]])
         self.assertEqual(len(got["days"]), 3)
 
+    def test_levels_from_swings(self):
+        d = 86400
+        # Highs peak at 120 (day 7) and 121 (day 20), lows bottom at 90 (day 14).
+        mid = [100] * 28
+        bars = [(i * d + 60000, m + 5, m - 5, m) for i, m in enumerate(mid)]
+        bars[7], bars[20], bars[14] = (7 * d + 60000, 120, 95, 100), (20 * d + 60000, 121, 95, 100), (14 * d + 60000, 105, 90, 100)
+        got = f.levels(bars, now=40 * d)
+        prices = [p for p, _ in got["points"]]
+        self.assertEqual((prices[0], prices[-1], got["points"][-1][1], got["close"]), (90, 121, 2, 100))
+
+    def test_levels_ignore_unfinished_day(self):
+        d = 86400
+        bars = [(i * d + 54000, 105, 95, 100) for i in range(20)] + [(20 * d + 54000, 200, 95, 190)]
+        self.assertEqual(f.levels(bars, now=20 * d + 60000)["close"], 100)
+        self.assertEqual(f.levels(bars, now=20 * d + 80000)["close"], 190)
+
     def test_news_without_publisher_or_tickers(self):
         raw = json.dumps(dict(news=[dict(uuid="1", title="Micron up", link="https://x", providerPublishTime=5)]))
         self.assertEqual(f.parse_news(raw), [dict(id="1", headline="Micron up", url="https://x", source="", time=5, symbols=[])])

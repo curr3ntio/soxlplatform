@@ -55,6 +55,28 @@ function spark(h) {
   return `<svg class="spark" preserveAspectRatio="none" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}"><title>${label}</title><rect width="${W}" height="${H}" fill="none" pointer-events="all"/>${runs.map(r => `<polyline class="${r.d}" points="${r.pts.join(" ")}"/>`).join("")}</svg>`;
 }
 
+// Support and resistance: the nearest past turning points below and above the price.
+// "Broke" means the price has passed a level since the last finished day, by a tenth of a
+// normal day's move, so that a few cents either way do not count.
+function technical(l, price) {
+  if (!l || !has(price)) return null;
+  const all = l.points.map(p => p[0]), gap = l.range / 10;
+  const support = all.filter(p => p < price).at(-1), resistance = all.find(p => p >= price);
+  const over = all.filter(p => p > l.close && p <= price - gap).at(-1), under = all.find(p => p < l.close && p >= price + gap);
+  const broke = has(over) ? { dir: "up", level: over } : has(under) ? { dir: "down", level: under } : null;
+  const near = p => has(p) && Math.abs(price - p) <= l.range / 4;
+  const testing = broke ? null : near(resistance) && resistance > l.close ? "resistance" : near(support) && support < l.close ? "support" : null;
+  const away = Math.min(...[support, resistance].filter(has).map(p => Math.abs(p / price - 1) * 100));
+  return { support, resistance, broke, testing, away: broke ? 0 : away, day: l.day };
+}
+function levelsView(t, price) {
+  if (!t) return `<span class="flat">–</span>`;
+  const line = (name, p, none) => `<span class="lv"><i>${name}</i> ${has(p) ? `${usd(p)} <small>${num(Math.abs(p / price - 1) * 100, 1)}%</small>` : `<small>${none}</small>`}</span>`;
+  const sign = t.broke ? `<b class="sign ${t.broke.dir}">${t.broke.dir === "up" ? "▲ Broke above" : "▼ Broke below"} ${usd(t.broke.level)}</b>`
+    : t.testing ? `<b class="sign test">Close to ${t.testing}</b>` : "";
+  return sign + line("Resistance", t.resistance, "none, at 1-year high") + line("Support", t.support, "none, at 1-year low");
+}
+
 // Derived figures: "check" compares with the previous price refresh, "day" with the last close.
 // With live prices, "check" is the moment the page went live or Restart check was pressed.
 function derive(h) {
@@ -65,7 +87,8 @@ function derive(h) {
   const [check, checkPct] = diff(h.price, h.checkPrice);
   const [day, dayPct] = diff(h.price, h.base);
   const [, upside] = diff(h.target, h.price);
-  return { ...h, check, checkPct, day, dayPct, upside };
+  const tech = technical(h.levels, h.price);
+  return { ...h, check, checkPct, day, dayPct, upside, tech, away: tech ? tech.away : null };
 }
 
 // The time most rows are measured from. A row with an older starting point shows its own.
@@ -81,6 +104,7 @@ const COLS = [
   ["price", "Last price", h => `${usd(h.price)}<small class="when">${esc(Live.label(h))}</small>`],
   ["checkPct", "Since", h => `<span class="check">${move(h.check, h.checkPct)}</span>${h.checkTime && h.checkTime !== since ? `<small class="own">since ${start(h.checkTime)}</small>` : ""}`],
   ["dayPct", "Since last close", h => move(h.day, h.dayPct) + spark(h)],
+  ["away", "Support and resistance", h => levelsView(h.tech, h.price)],
   ["weight", "Weight %", h => pct(h.weight)],
   ["marketValue", "Market value", h => big(h.marketValue)],
   ["marketCap", "Market cap", h => big(h.marketCap)],
@@ -105,7 +129,7 @@ function fundView() {
 
 function alertPrices(rows) {
   const f = fundView(), latest = f.ext || f;
-  Alerts.prices(rows.map(h => ({ symbol: h.symbol, price: h.price, pct: h.dayPct })), { symbol: f.symbol, price: latest.price, pct: latest.changePct });
+  Alerts.prices(rows.map(h => ({ symbol: h.symbol, price: h.price, pct: h.dayPct, tech: h.tech })), { symbol: f.symbol, price: latest.price, pct: latest.changePct, tech: technical(f.levels, latest.price) });
 }
 
 function renderFund() {
@@ -114,7 +138,8 @@ function renderFund() {
   $("fund").innerHTML = `<h1>${esc(f.symbol)} <span class="session">${now}</span></h1><p class="mute">${esc(f.name)}</p>
     <p class="big">${usd(f.price)} <span class="${dir(f.change)}">${sign(f.change)} (${sign(f.changePct)}%)</span></p>
     <p class="mute">${f.open ? "Market open" : "At close"}: ${stamp(f.time)}</p>` +
-    (f.ext ? `<p class="ext"><b class="extprice">${usd(f.ext.price)}</b> <span class="${dir(f.ext.change)}">${sign(f.ext.change)} (${sign(f.ext.changePct)}%)</span><br><span class="mute">${esc(f.ext.label)}: ${stamp(f.ext.time)}</span></p>` : "");
+    (f.ext ? `<p class="ext"><b class="extprice">${usd(f.ext.price)}</b> <span class="${dir(f.ext.change)}">${sign(f.ext.change)} (${sign(f.ext.changePct)}%)</span><br><span class="mute">${esc(f.ext.label)}: ${stamp(f.ext.time)}</span></p>` : "") +
+    (f.levels ? `<div class="fundlevels">${levelsView(technical(f.levels, (f.ext || f).price), (f.ext || f).price)}</div>` : "");
 }
 
 function renderTally(rows) {
@@ -167,7 +192,7 @@ function render() {
   alertPrices(rows);
   rows.forEach((h, i) => paint($("rows").rows[i].cells[1], h));
   renderTally(rows);
-  $("foot").textContent = `${Live.on ? "Price box: green after a rise, red after a fall, stronger when the last few changes keep going one way, orange when they go up and down without getting anywhere. " : ""}Times are New York time (ET). The “Since” time is ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
+  $("foot").textContent = `${Live.on ? "Price box: green after a rise, red after a fall, stronger when the last few changes keep going one way, orange when they go up and down without getting anywhere. " : ""}Times are New York time (ET). The “Since” time is ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Support and resistance are past turning points from the last year of daily prices; a break is measured from the last finished trading day and does not mean the move will continue. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
     `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }
@@ -217,7 +242,7 @@ async function load() {
 }
 
 // Phones have no column headings to tap, so they get a list and a details button.
-const firstDir = k => k === "symbol" || k === "consensus" ? 1 : -1;
+const firstDir = k => ["symbol", "consensus", "away"].includes(k) ? 1 : -1;
 $("sort").addEventListener("change", e => {
   sort = { key: e.target.value, dir: firstDir(e.target.value) };
   render();

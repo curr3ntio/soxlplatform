@@ -3,10 +3,13 @@
 Usage: fetch_quotes.py PREVIOUS_JSON OUTPUT_JSON
 
 Holdings and weights: Direxion's daily holdings file. Prices: Yahoo Finance.
-Market cap and analyst targets: Nasdaq. A source that fails keeps the previous
-values and adds a warning, so one outage never blanks the page.
+Market cap is the latest price times the share count implied by the 29 Dec 2026
+snapshot. Analyst figures are that snapshot's and are not refreshed: no free
+source permits it. A source that fails keeps the previous values and adds a
+warning, so one outage never blanks the page.
 """
 import csv, io, json, re, sys, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 FUND, TOP = "SOXL", 10
@@ -59,7 +62,7 @@ def parse_holdings(raw):
         s, w = (row.get("StockTicker") or "").strip(), number(row.get("HoldingsPercent"))
         if not re.fullmatch(r"[A-Z]{1,5}", s) or w is None or "SWAP" in row["SecurityDescription"].upper():
             continue
-        date = row["TradeDate"]
+        date = datetime.strptime(row["TradeDate"].split()[0], "%m/%d/%Y").strftime("%Y-%m-%d")
         total[s] = dict(symbol=s, name=row["SecurityDescription"].title(), weight=w,
                         marketValue=number(row["MarketValue"]))
     if len(total) < TOP:
@@ -67,27 +70,10 @@ def parse_holdings(raw):
     return date, sorted(total.values(), key=lambda h: -h["weight"])[:TOP]
 
 
-def consensus(buy, hold, sell):
-    n = buy + hold + sell
-    if not n:
-        return None
-    score = (buy - sell) / n
-    return ("Strong Buy" if score >= .7 else "Moderate Buy" if score >= .3 else
-            "Hold" if score > -.3 else "Moderate Sell" if score > -.7 else "Strong Sell")
-
-
-def fundamentals(sym):
-    out = {}
-    s = json.loads(get(f"https://api.nasdaq.com/api/quote/{sym}/summary?assetclass=stocks"))
-    out["marketCap"] = number(s["data"]["summaryData"]["MarketCap"]["value"])
-    t = json.loads(get(f"https://api.nasdaq.com/api/analyst/{sym}/targetprice"))
-    o = t["data"]["consensusOverview"]
-    out["target"] = number(o["priceTarget"])
-    out["consensus"] = consensus(*(int(o.get(k) or 0) for k in ("buy", "hold", "sell")))
+def year_gain(sym):
     y = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1y&interval=1d"))["chart"]["result"][0]
     c = [x for x in y["indicators"]["quote"][0]["close"] if x is not None]
-    out["yearGain"] = round((c[-1] / c[0] - 1) * 100, 2)
-    return {k: v for k, v in out.items() if v is not None}
+    return round((c[-1] / c[0] - 1) * 100, 2)
 
 
 def quote(sym):
@@ -114,9 +100,11 @@ def apply_quote(h, q, prev_checked):
     if h.get("priceTime") != new_time:
         if h.get("price") is not None:
             h["checkPrice"], h["checkTime"] = h["price"], prev_checked
-        h["price"], h["priceTime"] = round(q["last"], 4), new_time
+        h["price"], h["priceTime"] = round(q["last"], 2), new_time
+        if h.get("shares"):
+            h["marketCap"] = h["shares"] * h["price"]
     # Outside the regular session, compare with that session's close.
-    h["base"] = q["regular"] if q["last_time"] > q["regular_time"] else q["previous"]
+    h["base"] = round(q["regular"] if q["last_time"] > q["regular_time"] else q["previous"], 2)
 
 
 def refresh(old):
@@ -132,31 +120,33 @@ def refresh(old):
         except Exception as e:
             print("holdings:", repr(e), file=sys.stderr)
             warn.append("The holdings list could not be updated today.")
-    updated, missed, missed_f = 0, [], []
-    for h in new["holdings"]:
+    def attempt(job):
+        fn, sym = job
         try:
-            apply_quote(h, quote(h["symbol"]), old["generatedAt"])
-            updated += 1
+            return fn(sym)
         except Exception as e:
-            print(h["symbol"], repr(e), file=sys.stderr)
-            missed.append(h["symbol"])
-        if daily:
-            try:
-                h.update(fundamentals(h["symbol"]))
-            except Exception as e:
-                print(h["symbol"], "fundamentals:", repr(e), file=sys.stderr)
-                missed_f.append(h["symbol"])
-    if not updated:
+            print(fn.__name__, sym, repr(e), file=sys.stderr)
+
+    symbols = [h["symbol"] for h in new["holdings"]]
+    with ThreadPoolExecutor(4) as pool:
+        quotes = list(pool.map(attempt, [(quote, s) for s in symbols + [FUND]]))
+        gains = list(pool.map(attempt, [(year_gain, s) for s in symbols])) if daily else []
+    for h, q in zip(new["holdings"], quotes):
+        if q:
+            apply_quote(h, q, old["generatedAt"])
+    for h, g in zip(new["holdings"], gains):
+        if g is not None:
+            h["yearGain"] = g
+    missed = [s for s, q in zip(symbols + [FUND], quotes) if not q]
+    missed_f = [s for s, g in zip(symbols, gains) if g is None]
+    if not any(quotes):
         raise SystemExit("No prices could be loaded; keeping the published data.")
-    try:
-        new["fund"] = fund_view(old["fund"], quote(FUND))
-    except Exception as e:
-        print(FUND, repr(e), file=sys.stderr)
-        missed.append(FUND)
+    if quotes[-1]:
+        new["fund"] = fund_view(old["fund"], quotes[-1])
     if missed:
         warn.append("Prices not updated for " + ", ".join(missed) + ".")
     if missed_f:
-        warn.append("Analyst and market cap figures not updated for " + ", ".join(missed_f) + ".")
+        warn.append("Yearly gain not updated for " + ", ".join(missed_f) + ".")
     if daily and not missed_f:
         new["fundamentalsDate"] = today
     new.update(generatedAt=iso(time.time()), snapshot=False, warnings=warn)

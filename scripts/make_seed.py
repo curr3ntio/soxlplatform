@@ -19,8 +19,8 @@ for line in R.splitlines():
     p, ch = float(p), float(ch)
     rows.append(dict(symbol=s, name=n, weight=float(w), marketValue=float(mv), price=p,
                      priceTime=None, base=round(p - ch, 4), checkPrice=None, checkTime=None,
-                     marketCap=float(cap), yearGain=float(yr), consensus=con, target=float(t)))
-out = dict(generatedAt="2026-12-30T00:26:00Z", snapshot=True, holdingsDate="2026-12-29", fundamentalsDate=None,
+                     marketCap=float(cap), shares=round(float(cap) / p), yearGain=float(yr), consensus=con, target=float(t)))
+out = dict(generatedAt="2026-12-30T00:26:00Z", snapshot=True, holdingsDate="2026-12-29", fundamentalsDate=None, analystDate="2026-12-29",
            fund=dict(symbol="SOXL", name="Direxion Daily Semiconductor Bull 3x Shares", price=37.20,
                      change=-2.29, changePct=-5.79, time="2026-12-29T21:00:00Z", open=False,
                      ext=dict(label="After hours", price=36.86, change=-0.34, changePct=-0.91,

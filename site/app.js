@@ -64,7 +64,7 @@ function render() {
   const checked = rows.find(r => r.checkTime);
   $("tally").innerHTML = checked ? `<span class="up">▲ ${count("up")} up</span> · <span class="down">▼ ${count("down")} down</span> since ${time(checked.checkTime)}` : "";
   $("foot").textContent = `“Since last check” compares each price with the previous price refresh. Prices include pre-market and after-hours trades and may be delayed. ` +
-    `Weights as of ${data.holdingsDate}. For information only, not investment advice.`;
+    `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }
 

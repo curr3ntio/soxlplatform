@@ -3,6 +3,7 @@
  "snapshot": true,
  "holdingsDate": "2026-12-29",
  "fundamentalsDate": null,
+ "analystDate": "2026-12-29",
  "fund": {
   "symbol": "SOXL",
   "name": "Direxion Daily Semiconductor Bull 3x Shares",
@@ -31,6 +32,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 1910000000000.0,
+   "shares": 4808055381,
    "yearGain": 13.75,
    "consensus": "Strong Buy",
    "target": 487.89
@@ -46,6 +48,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 789050000000.0,
+   "shares": 1656693542,
    "yearGain": 123.73,
    "consensus": "Strong Buy",
    "target": 661.61
@@ -61,6 +64,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 859510000000.0,
+   "shares": 1210083205,
    "yearGain": 165.17,
    "consensus": "Strong Buy",
    "target": 1286.45
@@ -76,6 +80,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 303330000000.0,
+   "shares": 5291870202,
    "yearGain": 57.83,
    "consensus": "Hold",
    "target": 85.07
@@ -91,6 +96,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 3400000000000.0,
+   "shares": 24364027230,
    "yearGain": -24.8,
    "consensus": "Strong Buy",
    "target": 217.36
@@ -106,6 +112,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 141050000000.0,
+   "shares": 889344262,
    "yearGain": 85.7,
    "consensus": "Strong Buy",
    "target": 266.54
@@ -121,6 +128,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 70000000000.0,
+   "shares": 49282239,
    "yearGain": 50.57,
    "consensus": "Strong Buy",
    "target": 1781.25
@@ -136,6 +144,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 67430000000.0,
+   "shares": 250176233,
    "yearGain": 18.76,
    "consensus": "Moderate Buy",
    "target": 290.47
@@ -151,6 +160,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 268370000000.0,
+   "shares": 918603457,
    "yearGain": 65.8,
    "consensus": "Moderate Buy",
    "target": 332.86
@@ -166,6 +176,7 @@
    "checkPrice": null,
    "checkTime": null,
    "marketCap": 173440000000.0,
+   "shares": 483712628,
    "yearGain": 29.46,
    "consensus": "Strong Buy",
    "target": 437.55

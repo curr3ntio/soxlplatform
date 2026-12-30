@@ -102,9 +102,9 @@ const heading = (key, label) => key === "checkPct" ? (since ? start(since) : "Ch
 
 const COLS = [
   ["symbol", "Name", h => `<a href="https://www.tipranks.com/stocks/${esc(h.symbol.toLowerCase())}" target="_blank" rel="noopener">${esc(h.symbol)}</a><small title="${esc(h.name)}">${esc(h.name)}</small>`],
-  ["price", "Last price", h => `${usd(h.price)}<small class="when">${esc(Live.label(h))}</small>`],
+  ["price", "Last price", h => `${usd(h.price)}${spark(h)}<small class="when">${esc(Live.label(h))}</small>`],
   ["checkPct", "Since", h => `<span class="check">${move(h.check, h.checkPct)}</span>${h.checkTime && h.checkTime !== since ? `<small class="own">${start(h.checkTime)}</small>` : ""}`],
-  ["dayPct", "Since last close", h => move(h.day, h.dayPct) + spark(h)],
+  ["dayPct", "Since last close", h => move(h.day, h.dayPct)],
   ["away", "Support and resistance", h => levelsView(h.tech, h.price)],
   ["weight", "Weight %", h => pct(h.weight)],
   ["marketValue", "Market value", h => big(h.marketValue)],

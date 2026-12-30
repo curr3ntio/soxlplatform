@@ -44,7 +44,7 @@ p{margin:0}
 .rise{--tone:var(--up)}.fall{--tone:var(--down)}.chop{--tone:var(--chop)}
 .l1{--mix:32%}.l2{--mix:47%}.l3{--mix:62%}
 .own{display:block;font-size:12px}
-.when{display:block;width:min-content;margin-left:auto;line-height:1.25;white-space:normal;font-size:13px}
+.when{display:block;line-height:1.25;margin-top:3px;font-size:13px}
 .status{max-width:460px;font-size:14px;text-align:right;align-self:flex-end}
 button{font:inherit;text-align:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .actions button{padding:6px 14px;border:1px solid var(--line);border-radius:6px;color:var(--fg)}
@@ -82,7 +82,9 @@ legend{float:left;padding:0;font-weight:600}
 #steps input:checked+span{background:var(--fg);color:var(--bg)}
 #steps input:focus-visible+span{outline:2px solid var(--link);outline-offset:-3px}
 span.spark{height:32px}
-.spark{display:block;margin:5px 0 0 auto;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* On a coloured price box the line gets its own plain background, so both stay readable. */
+.tone .spark{background:var(--bg);border-radius:4px}
+.spark{display:block;margin:4px 0 0 auto;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .spark polyline{stroke:currentColor;vector-effect:non-scaling-stroke}
 .check{font-weight:600}
 .lv{display:flex;justify-content:flex-end;align-items:baseline;gap:6px;font-size:14px}
@@ -157,7 +159,7 @@ td:nth-child(-n+4){grid-column:span 3}
 td:first-child{align-self:center;font-size:18px}
 td:first-child small{max-width:none}
 td:nth-child(2){text-align:right;font-size:18px;font-weight:600;padding:6px 10px;border-radius:6px}
-td:nth-child(2) .when{width:auto;font-weight:400}
+td:nth-child(2) .when{font-weight:400}
 td:nth-child(4){text-align:right}
 td:nth-child(n+3)::before{content:attr(data-label);display:block;font-size:12px;color:var(--mute)}
 td:has(.own)::before{display:none}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOXL holdings tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 2l6 11H2z' fill='%23198754'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <section id="fund" aria-live="polite"></section>
+    <section class="status">
+      <p id="updated">Loading prices…</p>
+      <p id="tally"></p>
+      <button id="refresh" type="button">Refresh</button>
+    </section>
+  </header>
+  <p id="notice" role="status" hidden></p>
+  <div class="scroll" tabindex="0" role="region" aria-label="SOXL top holdings">
+    <table>
+      <thead><tr id="head"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <footer id="foot"></footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

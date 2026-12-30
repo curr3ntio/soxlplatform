@@ -1,0 +1,105 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const DATA = "data/quotes.json";
+let data = null, sort = { key: "weight", dir: -1 };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const num = (v, d = 2) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const has = v => typeof v === "number" && isFinite(v);
+const usd = v => has(v) ? "$" + num(v) : "–";
+const pct = v => has(v) ? num(v) + "%" : "–";
+const big = v => !has(v) ? "–" : v >= 1e12 ? `$${num(v / 1e12)}T` : v >= 1e9 ? `$${num(v / 1e9)}B` : `$${num(v / 1e6)}M`;
+const dir = v => !has(v) ? "flat" : v > 0 ? "up" : v < 0 ? "down" : "flat";
+const time = (iso, opts) => new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", ...opts }) + " ET";
+const stamp = iso => time(iso, { month: "short", day: "numeric" });
+
+function move(change, percent) {
+  if (!has(change)) return `<span class="flat">–</span>`;
+  const d = dir(change);
+  const [arrow, word] = { up: ["▲", "Up"], down: ["▼", "Down"], flat: ["■", "Unchanged"] }[d];
+  return `<span class="${d}"><span aria-hidden="true">${arrow}</span><span aria-label="${word}"></span> $${num(Math.abs(change))} (${num(Math.abs(percent))}%)</span>`;
+}
+
+// Derived figures: "check" compares with the previous price refresh, "day" with the last close.
+function derive(h) {
+  const diff = (a, b) => has(a) && has(b) && b ? [a - b, (a / b - 1) * 100] : [null, null];
+  const [check, checkPct] = diff(h.price, h.checkPrice);
+  const [day, dayPct] = diff(h.price, h.base);
+  const [, upside] = diff(h.target, h.price);
+  return { ...h, check, checkPct, day, dayPct, upside };
+}
+
+const COLS = [
+  ["symbol", "Name", h => `<a href="https://www.tipranks.com/stocks/${esc(h.symbol.toLowerCase())}" target="_blank" rel="noopener">${esc(h.symbol)}</a><small title="${esc(h.name)}">${esc(h.name)}</small>`],
+  ["price", "Last price", h => usd(h.price)],
+  ["checkPct", "Since last check", h => `<span class="check">${move(h.check, h.checkPct)}</span>`],
+  ["dayPct", "Since last close", h => move(h.day, h.dayPct)],
+  ["weight", "Weight %", h => pct(h.weight)],
+  ["marketValue", "Market value", h => big(h.marketValue)],
+  ["marketCap", "Market cap", h => big(h.marketCap)],
+  ["yearGain", "Yearly gain", h => `<span class="${dir(h.yearGain)}">${pct(h.yearGain)}</span>`],
+  ["consensus", "Analyst consensus", h => `<span class="${/buy/i.test(h.consensus || "") ? "buy" : /sell/i.test(h.consensus || "") ? "down" : "flat"}">${esc(h.consensus || "–")}</span>`],
+  ["target", "Analyst price target", h => `<span class="target">${usd(h.target)}</span>${has(h.upside) ? `<span class="sub">(${num(Math.abs(h.upside))}% ${h.upside < 0 ? "downside" : "upside"})</span>` : ""}`],
+];
+
+function render() {
+  const f = data.fund, sign = v => (v < 0 ? "-" : "+") + num(Math.abs(v));
+  $("fund").innerHTML = `<h1>${esc(f.symbol)}</h1><p class="mute">${esc(f.name)}</p>
+    <p class="big">${usd(f.price)} <span class="${dir(f.change)}">${sign(f.change)} (${sign(f.changePct)}%)</span></p>
+    <p class="mute">${f.open ? "Market open" : "At close"}: ${stamp(f.time)}</p>` +
+    (f.ext ? `<p class="ext"><b>${usd(f.ext.price)}</b> <span class="${dir(f.ext.change)}">${sign(f.ext.change)} (${sign(f.ext.changePct)}%)</span><br><span class="mute">${esc(f.ext.label)}: ${stamp(f.ext.time)}</span></p>` : "");
+
+  const rows = data.holdings.map(derive);
+  const { key, dir: d } = sort;
+  rows.sort((a, b) => {
+    const x = a[key], y = b[key];
+    if (x == null || y == null) return (x == null) - (y == null);
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * d;
+  });
+  $("head").innerHTML = COLS.map(([k, label]) =>
+    `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${label}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
+  $("rows").innerHTML = rows.map(h => `<tr>${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
+
+  const count = w => rows.filter(r => has(r.check) && dir(r.check) === w).length;
+  const checked = rows.find(r => r.checkTime);
+  $("tally").innerHTML = checked ? `<span class="up">▲ ${count("up")} up</span> · <span class="down">▼ ${count("down")} down</span> since ${time(checked.checkTime)}` : "";
+  $("foot").textContent = `“Since last check” compares each price with the previous price refresh. Prices include pre-market and after-hours trades and may be delayed. ` +
+    `Weights as of ${data.holdingsDate}. For information only, not investment advice.`;
+  status();
+}
+
+function status(error) {
+  if (!data) { $("updated").textContent = "Prices could not be loaded."; return; }
+  const mins = Math.max(0, Math.round((Date.now() - new Date(data.generatedAt)) / 6e4));
+  const ago = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 2880 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;
+  $("updated").textContent = `Prices checked ${stamp(data.generatedAt)} (${ago})`;
+  const notes = [];
+  if (error) notes.push("The latest refresh failed, so these are the last prices loaded.");
+  if (data.snapshot) notes.push("These figures are a saved snapshot from 29 December. Live prices replace them after the first automatic update.");
+  notes.push(...(data.warnings || []));
+  $("notice").hidden = !notes.length;
+  $("notice").textContent = notes.join(" ");
+}
+
+async function load() {
+  $("refresh").disabled = true;
+  try {
+    const r = await fetch(`${DATA}?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+    render();
+  } catch (e) { console.error("refresh failed", e); status(true); }
+  $("refresh").disabled = false;
+}
+
+$("head").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const k = b.dataset.key;
+  sort = { key: k, dir: sort.key === k ? -sort.dir : k === "symbol" || k === "consensus" ? 1 : -1 };
+  render();
+  document.querySelector(`[data-key="${k}"]`).focus();
+});
+$("refresh").addEventListener("click", load);
+setInterval(load, 60000);
+load();

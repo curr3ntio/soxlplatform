@@ -1,0 +1,34 @@
+name: Update prices and publish
+on:
+  push:
+  workflow_dispatch:
+  schedule: # Pre-market to after-hours, New York time, in both summer and winter
+    - cron: "3/10 8-23 * * 1-5"
+    - cron: "3/10 0 * * 2-6"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tests/test_fetch.py
+      - name: Refresh prices
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/quotes.json"
+          curl -fsS "$url?t=$(date +%s)" -o previous.json || cp site/data/quotes.json previous.json
+          python3 scripts/fetch_quotes.py previous.json site/data/quotes.json || {
+            echo "::warning::Prices could not be refreshed"; cp previous.json site/data/quotes.json; }
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

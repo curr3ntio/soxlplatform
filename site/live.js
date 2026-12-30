@@ -141,7 +141,7 @@ const Live = (() => {
       const { day, mins } = eastern(ms), today = day === eastern(Date.now()).day;
       const name = !t && h.priceTime === h.regularTime && mins >= 960 ? "Close" : { pre: "Pre-market", regular: "", post: "After hours" }[session(ms)];
       const when = new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", ...(today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) }).replace(/\s/g, "\u00a0");
-      return name ? `${name.replace(" ", "\u00a0")} ${when}` : when;
+      return name ? `${name.replace(" ", "\u00a0").replace("-", "\u2011")} ${when}` : when;
     },
     // Live price for a holding, unless the scheduled refresh has a newer one.
     get(h) {

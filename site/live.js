@@ -1,9 +1,10 @@
 "use strict";
-// Live trades from Finnhub, using the visitor's own key. The key stays in this browser.
+// Live trades from Yahoo Finance's website stream, covering pre-market and after-hours.
+// It is unofficial and can change without notice. Opt-in: it connects only after Go live.
 const Live = (() => {
-  const STORE = "finnhub-key", STEPS = { seconds: 1, minutes: 60, hours: 3600 };
-  let ws, key, symbols = [], onTick, retry, timer, wait = 1000;
-  let state = "off", problem = "", everOpened = false;
+  const STORE = "live", STEPS = { seconds: 1, minutes: 60, hours: 3600 };
+  let ws, symbols = [], onTick, retry, timer, wait = 1000, lastMessage = 0, lastPing = 0;
+  let state = "off", everOpened = false;
   let last = {}, regularLast = {}, history = {}, moved = new Map();
 
   const ET = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -28,8 +29,30 @@ const Live = (() => {
     return h.regular;
   }
 
+  // Reads the three fields needed from Yahoo's protobuf message: id, price and time.
+  function decode(text) {
+    const b = Uint8Array.from(atob(text), c => c.charCodeAt(0)), view = new DataView(b.buffer), out = {};
+    let i = 0;
+    const varint = () => { let n = 0, m = 1, c; do { c = b[i++]; n += (c & 127) * m; m *= 128; } while (c & 128); return n; };
+    while (i < b.length) {
+      const tag = varint(), field = tag >> 3, type = tag & 7;
+      if (type === 0) { const n = varint(); if (field === 3) out.t = n / 2; } // zigzag, always positive
+      else if (type === 1) i += 8;
+      else if (type === 5) { if (field === 2) out.p = Math.round(view.getFloat32(i, true) * 100) / 100; i += 4; }
+      else if (type === 2) { const n = varint(); if (field === 1) out.s = String.fromCharCode(...b.subarray(i, i + n)); i += n; }
+      else return {};
+    }
+    return out;
+  }
+  // 4 AM to 8 PM New York time on weekdays.
+  function trading(ms) {
+    const { day, mins } = eastern(ms);
+    return mins >= 240 && mins < 1200 && new Date(day).getUTCDay() % 6 !== 0;
+  }
+
   function receive(trades) {
     for (const t of trades) {
+      if (!trading(t.t) || t.t < Date.parse(api.since) - 60000) continue;
       const old = last[t.s];
       if (!symbols.includes(t.s) || typeof t.p !== "number" || (old && t.t < old.time)) continue;
       if (session(t.t) === "regular") regularLast[t.s] = { price: t.p, day: eastern(t.t).day };
@@ -82,25 +105,33 @@ const Live = (() => {
     }
   }
   function flush() {
+    const now = Date.now();
+    if (state === "open" && now - lastPing > 15000) { subscribe(); lastPing = now; }
+    // A connection can die silently, for example after the computer sleeps.
+    if (state === "open" && trading(now) && now - lastMessage > 60000) { ws.close(); connect(); }
     const batch = moved;
     moved = new Map();
     for (const s of batch.keys()) last[s].shown = last[s].price;
     onTick(batch);
   }
+  function subscribe() { ws.send(JSON.stringify({ subscribe: symbols })); }
 
   function connect() {
     state = "connecting";
-    const socket = ws = new WebSocket("wss://ws.finnhub.io?token=" + encodeURIComponent(key));
+    const socket = ws = new WebSocket("wss://streamer.finance.yahoo.com/?version=2");
     socket.onopen = () => {
       if (socket !== ws) return;
-      state = "open"; everOpened = true; problem = ""; wait = 1000;
-      symbols.forEach(symbol => socket.send(JSON.stringify({ type: "subscribe", symbol })));
+      state = "open"; everOpened = true; wait = 1000;
+      lastMessage = lastPing = Date.now();
+      subscribe();
     };
     socket.onmessage = e => {
       if (socket !== ws) return;
-      const m = JSON.parse(e.data);
-      if (m.type === "trade") receive(m.data || []);
-      else if (m.type === "error") problem = String(m.msg || "unknown error");
+      lastMessage = Date.now();
+      try {
+        const m = JSON.parse(e.data), t = m.type === "pricing" ? decode(m.message) : {};
+        if (t.s && t.p && t.t) receive([t]);
+      } catch (err) { console.error("unreadable live message", err); }
     };
     socket.onclose = () => {
       if (socket !== ws) return;
@@ -112,10 +143,14 @@ const Live = (() => {
 
   const api = {
     on: false, since: null, session, base, trend,
-    savedKey: () => localStorage.getItem(STORE),
-    start(k, list, tick) {
-      key = k; symbols = list; onTick = tick;
-      localStorage.setItem(STORE, k);
+    wanted() {
+      // Anyone who was live with a Finnhub key stays live; the key is no longer needed.
+      if (localStorage.getItem("finnhub-key")) { localStorage.removeItem("finnhub-key"); localStorage.setItem(STORE, "on"); }
+      return localStorage.getItem(STORE) === "on";
+    },
+    start(list, tick) {
+      symbols = list; onTick = tick;
+      localStorage.setItem(STORE, "on");
       api.on = true; everOpened = false; wait = 1000; last = {}; api.restart();
       clearInterval(timer);
       timer = setInterval(flush, 1000);
@@ -127,7 +162,7 @@ const Live = (() => {
       const socket = ws; ws = null;
       if (socket) socket.close();
       localStorage.removeItem(STORE);
-      last = {}; moved = new Map(); problem = "";
+      last = {}; moved = new Map();
     },
     restart() {
       api.since = new Date().toISOString();
@@ -149,8 +184,7 @@ const Live = (() => {
       return t && !(h.priceTime && Date.parse(h.priceTime) > t.time + 60000) ? t : null;
     },
     message() {
-      if (problem) return `Finnhub reported: ${problem}`;
-      if (state === "waiting") return everOpened ? "Live feed lost. Reconnecting…" : "Could not connect. Check the key, or close other tabs using it.";
+      if (state === "waiting") return everOpened ? "Live feed lost. Reconnecting…" : "Could not connect to live prices. Retrying…";
       if (state === "connecting") return everOpened ? "Reconnecting…" : "Connecting…";
       const newest = Math.max(0, ...Object.values(last).map(t => t.time));
       if (!newest) return "Connected, but no live trades yet.";

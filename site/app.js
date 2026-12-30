@@ -204,21 +204,12 @@ $("steps").addEventListener("change", e => {
 renderSteps();
 $("refresh").addEventListener("click", () => { if (Live.on) { Live.restart(); render(); } else load(); });
 $("live").addEventListener("click", () => {
-  if (Live.on) { $("key").value = Live.savedKey(); Live.stop(); render(); return; } // keep the key handy to restart
-  $("setup").hidden = !$("setup").hidden;
-  $("live").setAttribute("aria-expanded", String(!$("setup").hidden));
-  if (!$("setup").hidden) $("key").focus();
+  if (Live.on) { Live.stop(); render(); return; }
+  if (data) startLive();
 });
-$("setup").addEventListener("submit", e => {
-  e.preventDefault();
-  $("setup").hidden = true;
-  $("live").setAttribute("aria-expanded", "false");
-  startLive($("key").value.trim());
-  $("key").value = "";
-});
-function startLive(key) {
-  Live.start(key, [data.fund.symbol, ...data.holdings.map(h => h.symbol)], tick);
+function startLive() {
+  Live.start([data.fund.symbol, ...data.holdings.map(h => h.symbol)], tick);
   render();
 }
 setInterval(load, 60000);
-load().then(() => { const key = Live.savedKey(); if (key && data) startLive(key); });
+load().then(() => { if (Live.wanted() && data) startLive(); });

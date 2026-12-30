@@ -85,6 +85,7 @@ def fund_view(old, q):
     reg = q["period"]["regular"]
     f = dict(symbol=FUND, name=old["name"], price=round(q["regular"], 2), change=round(ch, 2),
              changePct=round(ch / q["previous"] * 100, 2), time=iso(q["regular_time"]),
+             regular=q["regular"], previous=q["previous"], regularTime=iso(q["regular_time"]),
              open=reg["start"] <= time.time() < reg["end"], ext=None)
     if q["last_time"] > q["regular_time"] and not f["open"]:
         d = q["last"] - q["regular"]
@@ -103,6 +104,8 @@ def apply_quote(h, q, prev_checked):
         h["price"], h["priceTime"] = round(q["last"], 2), new_time
         if h.get("shares"):
             h["marketCap"] = h["shares"] * h["price"]
+    # The live view needs both closes to pick the right one as the session changes.
+    h.update(regular=q["regular"], previous=q["previous"], regularTime=iso(q["regular_time"]))
     # Outside the regular session, compare with that session's close.
     h["base"] = round(q["regular"] if q["last_time"] > q["regular_time"] else q["previous"], 2)
 

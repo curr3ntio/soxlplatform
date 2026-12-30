@@ -11,4 +11,8 @@ A page showing the SOXL price and its top 10 holdings, with an arrow, last price
 - Analyst consensus and targets: fixed TipRanks snapshot of 2026-12-29 (its terms ban automated reading).
 - Market cap: estimated from the latest price
 
+## Live prices
+
+**Go live** streams trades from Finnhub into the page, redrawn once a second. Each visitor uses their own Finnhub key, kept only in their browser. Never commit a key: this repository is public and the free plan is for personal use only.
+
 Run locally: `python3 -m http.server -d site`. Tests: `python3 tests/test_fetch.py`.

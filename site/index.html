@@ -14,9 +14,20 @@
     <section class="status">
       <p id="updated">Loading prices…</p>
       <p id="tally"></p>
-      <button id="refresh" type="button">Refresh</button>
+      <div class="actions">
+        <button id="live" type="button" aria-expanded="false" aria-controls="setup">Go live</button>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
     </section>
   </header>
+  <form id="setup" hidden>
+    <label for="key">Finnhub API key</label>
+    <div class="actions">
+      <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+      <button type="submit">Start live prices</button>
+    </div>
+    <p class="mute">Get a free key at <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a>. It is saved only in this browser and sent only to Finnhub. Use one tab at a time, because a key allows one connection.</p>
+  </form>
   <p id="notice" role="status" hidden></p>
   <div class="scroll" tabindex="0" role="region" aria-label="SOXL top holdings">
     <table>
@@ -26,6 +37,7 @@
   </div>
   <footer id="foot"></footer>
 </main>
+<script src="live.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

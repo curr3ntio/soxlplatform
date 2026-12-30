@@ -21,7 +21,11 @@ function move(change, percent) {
 }
 
 // Derived figures: "check" compares with the previous price refresh, "day" with the last close.
+// With live prices, "check" is the moment the page went live or Restart check was pressed.
 function derive(h) {
+  const t = Live.get(h);
+  if (t) h = { ...h, price: t.price, base: Live.base(h, t.time), marketCap: h.shares ? h.shares * t.price : h.marketCap };
+  if (Live.on) h = { ...h, checkPrice: t ? t.first : null, checkTime: Live.since };
   const diff = (a, b) => has(a) && has(b) && b ? [a - b, (a / b - 1) * 100] : [null, null];
   const [check, checkPct] = diff(h.price, h.checkPrice);
   const [day, dayPct] = diff(h.price, h.base);
@@ -42,12 +46,47 @@ const COLS = [
   ["target", "Analyst price target", h => `<span class="target">${usd(h.target)}</span>${has(h.upside) ? `<span class="sub">(${num(Math.abs(h.upside))}% ${h.upside < 0 ? "downside" : "upside"})</span>` : ""}`],
 ];
 
-function render() {
-  const f = data.fund, sign = v => (v < 0 ? "-" : "+") + num(Math.abs(v));
+function renderFund() {
+  let f = data.fund;
+  const sign = v => (v < 0 ? "-" : "+") + num(Math.abs(v)), t = Live.get(f);
+  if (t) {
+    const base = Live.base(f, t.time), change = t.price - base, changePct = change / base * 100;
+    const time = new Date(t.time).toISOString(), session = Live.session(t.time);
+    f = session === "regular" ? { ...f, price: t.price, change, changePct, time, open: true, ext: null }
+      : { ...f, open: false, ext: { label: session === "pre" ? "Pre-market" : "After hours", price: t.price, change, changePct, time } };
+  }
   $("fund").innerHTML = `<h1>${esc(f.symbol)}</h1><p class="mute">${esc(f.name)}</p>
     <p class="big">${usd(f.price)} <span class="${dir(f.change)}">${sign(f.change)} (${sign(f.changePct)}%)</span></p>
     <p class="mute">${f.open ? "Market open" : "At close"}: ${stamp(f.time)}</p>` +
     (f.ext ? `<p class="ext"><b>${usd(f.ext.price)}</b> <span class="${dir(f.ext.change)}">${sign(f.ext.change)} (${sign(f.ext.changePct)}%)</span><br><span class="mute">${esc(f.ext.label)}: ${stamp(f.ext.time)}</span></p>` : "");
+}
+
+function renderTally(rows) {
+  const count = w => rows.filter(r => has(r.check) && dir(r.check) === w).length;
+  const checked = rows.find(r => r.checkTime);
+  $("tally").innerHTML = checked ? `<span class="up">▲ ${count("up")} up</span> · <span class="down">▼ ${count("down")} down</span> since ${time(checked.checkTime)}` : "";
+}
+
+// Once a second while live: rewrite only the rows that traded, keeping their order.
+function tick(moved) {
+  if (!data) return;
+  if (moved.has(data.fund.symbol)) renderFund();
+  const rows = data.holdings.map(derive);
+  for (const h of rows) {
+    const tr = moved.has(h.symbol) && document.querySelector(`tr[data-symbol="${CSS.escape(h.symbol)}"]`);
+    if (!tr) continue;
+    COLS.forEach((c, i) => { if (i) tr.cells[i].innerHTML = c[2](h); });
+    const cell = tr.cells[1];
+    cell.className = "";
+    void cell.offsetWidth; // restart the flash
+    cell.className = moved.get(h.symbol) > 0 ? "tick-up" : moved.get(h.symbol) < 0 ? "tick-down" : "";
+  }
+  renderTally(rows);
+  status();
+}
+
+function render() {
+  renderFund();
 
   const rows = data.holdings.map(derive);
   const { key, dir: d } = sort;
@@ -58,23 +97,24 @@ function render() {
   });
   $("head").innerHTML = COLS.map(([k, label]) =>
     `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${label}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
-  $("rows").innerHTML = rows.map(h => `<tr>${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
+  $("rows").innerHTML = rows.map(h => `<tr data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
 
-  const count = w => rows.filter(r => has(r.check) && dir(r.check) === w).length;
-  const checked = rows.find(r => r.checkTime);
-  $("tally").innerHTML = checked ? `<span class="up">▲ ${count("up")} up</span> · <span class="down">▼ ${count("down")} down</span> since ${time(checked.checkTime)}` : "";
-  $("foot").textContent = `“Since last check” compares each price with the previous price refresh. Prices include pre-market and after-hours trades and may be delayed. ` +
+  renderTally(rows);
+  $("foot").textContent = `“Since last check” compares each price with ${Live.on ? "its first live price after you went live or pressed Restart check" : "the previous price refresh"}. Prices include pre-market and after-hours trades and may be delayed. ` +
     `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }
 
-function status(error) {
+let failed = false;
+function status() {
+  $("live").textContent = Live.on ? "Stop live" : "Go live";
+  $("refresh").textContent = Live.on ? "Restart check" : "Refresh";
   if (!data) { $("updated").textContent = "Prices could not be loaded."; return; }
   const mins = Math.max(0, Math.round((Date.now() - new Date(data.generatedAt)) / 6e4));
   const ago = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 2880 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;
-  $("updated").textContent = `Prices checked ${stamp(data.generatedAt)} (${ago})`;
+  $("updated").textContent = Live.on ? Live.message() : `Prices checked ${stamp(data.generatedAt)} (${ago})`;
   const notes = [];
-  if (error) notes.push("The latest refresh failed, so these are the last prices loaded.");
+  if (failed) notes.push("The latest refresh failed, so these are the last prices loaded.");
   if (data.snapshot) notes.push("These figures are a saved snapshot from 29 December. Live prices replace them after the first automatic update.");
   notes.push(...(data.warnings || []));
   $("notice").hidden = !notes.length;
@@ -87,8 +127,9 @@ async function load() {
     const r = await fetch(`${DATA}?t=${Date.now()}`, { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
+    failed = false;
     render();
-  } catch (e) { console.error("refresh failed", e); status(true); }
+  } catch (e) { console.error("refresh failed", e); failed = true; status(); }
   $("refresh").disabled = false;
 }
 
@@ -100,6 +141,23 @@ $("head").addEventListener("click", e => {
   render();
   document.querySelector(`[data-key="${k}"]`).focus();
 });
-$("refresh").addEventListener("click", load);
+$("refresh").addEventListener("click", () => { if (Live.on) { Live.restart(); render(); } else load(); });
+$("live").addEventListener("click", () => {
+  if (Live.on) { $("key").value = Live.savedKey(); Live.stop(); render(); return; } // keep the key handy to restart
+  $("setup").hidden = !$("setup").hidden;
+  $("live").setAttribute("aria-expanded", String(!$("setup").hidden));
+  if (!$("setup").hidden) $("key").focus();
+});
+$("setup").addEventListener("submit", e => {
+  e.preventDefault();
+  $("setup").hidden = true;
+  $("live").setAttribute("aria-expanded", "false");
+  startLive($("key").value.trim());
+  $("key").value = "";
+});
+function startLive(key) {
+  Live.start(key, [data.fund.symbol, ...data.holdings.map(h => h.symbol)], tick);
+  render();
+}
 setInterval(load, 60000);
-load();
+load().then(() => { const key = Live.savedKey(); if (key && data) startLive(key); });

@@ -133,6 +133,16 @@ const Live = (() => {
       api.since = new Date().toISOString();
       for (const s in last) last[s].first = last[s].price;
     },
+    active: () => api.on && Object.keys(last).length > 0,
+    // Which session the shown price comes from, and when it traded.
+    label(h) {
+      const t = api.get(h), ms = t ? t.time : Date.parse(h.priceTime);
+      if (!ms) return "";
+      const { day, mins } = eastern(ms), today = day === eastern(Date.now()).day;
+      const name = !t && h.priceTime === h.regularTime && mins >= 960 ? "Close" : { pre: "Pre-market", regular: "", post: "After hours" }[session(ms)];
+      const when = new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", ...(today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) }).replace(/\s/g, "\u00a0");
+      return name ? `${name.replace(" ", "\u00a0")} ${when}` : when;
+    },
     // Live price for a holding, unless the scheduled refresh has a newer one.
     get(h) {
       const t = api.on && last[h.symbol];
@@ -143,7 +153,7 @@ const Live = (() => {
       if (state === "waiting") return everOpened ? "Live feed lost. Reconnecting…" : "Could not connect. Check the key, or close other tabs using it.";
       if (state === "connecting") return everOpened ? "Reconnecting…" : "Connecting…";
       const newest = Math.max(0, ...Object.values(last).map(t => t.time));
-      if (!newest) return "Connected. Waiting for the first trade…";
+      if (!newest) return "Connected, but no live trades yet.";
       return "Live. Last trade " + new Date(newest).toLocaleTimeString("en-US", { timeZone: "America/New_York" }) + " ET";
     },
   };

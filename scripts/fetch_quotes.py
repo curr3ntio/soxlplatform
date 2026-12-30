@@ -11,6 +11,7 @@ warning, so one outage never blanks the page.
 import csv, io, json, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 FUND, TOP = "SOXL", 10
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "application/json,text/csv,*/*"}
@@ -104,10 +105,16 @@ def fund_view(old, q):
     return f
 
 
-def apply_quote(h, q, prev_checked):
+def eastern_day(ts):
+    return datetime.fromtimestamp(ts, ZoneInfo("America/New_York")).date()
+
+
+def apply_quote(h, q, prev_checked, now=None):
     """Roll the 'last check' baseline only when a newer trade has arrived."""
     new_time = iso(q["last_time"])
-    if h.get("priceTime") != new_time:
+    # Before a stock's first pre-market trade Yahoo falls back to the 4 PM close,
+    # so never replace a later after-hours price with an older one.
+    if new_time > (h.get("priceTime") or ""):
         if h.get("price") is not None:
             h["checkPrice"], h["checkTime"] = h["price"], prev_checked
         h["price"], h["priceTime"] = round(q["last"], 2), new_time
@@ -117,8 +124,9 @@ def apply_quote(h, q, prev_checked):
     h.update(regular=q["regular"], previous=q["previous"], regularTime=iso(q["regular_time"]))
     if q.get("trend"):
         h["trend"], h["minutes"] = q["trend"], q["minutes"]
-    # Outside the regular session, compare with that session's close.
-    h["base"] = round(q["regular"] if q["last_time"] > q["regular_time"] else q["previous"], 2)
+    # Outside the regular session, and from the next day on, compare with that session's close.
+    after = h["priceTime"] > iso(q["regular_time"]) or eastern_day(now or time.time()) > eastern_day(q["regular_time"])
+    h["base"] = round(q["regular"] if after else q["previous"], 2)
 
 
 def refresh(old):

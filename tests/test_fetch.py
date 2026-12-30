@@ -8,23 +8,33 @@ Q = dict(regular=100, regular_time=1000, previous=90, last=101, last_time=2000)
 class T(unittest.TestCase):
     def test_new_trade_rolls_baseline(self):
         h = dict(price=99, priceTime=f.iso(1000))
-        f.apply_quote(h, Q, "then")
+        f.apply_quote(h, Q, "then", now=2000)
         self.assertEqual((h["price"], h["checkPrice"], h["checkTime"], h["base"]), (101, 99, "then", 100))
 
     def test_same_trade_keeps_last_move(self):
         h = dict(price=101, priceTime=f.iso(2000), checkPrice=99, checkTime="then")
-        f.apply_quote(h, Q, "later")
+        f.apply_quote(h, Q, "later", now=2000)
         self.assertEqual((h["checkPrice"], h["checkTime"]), (99, "then"))
 
     def test_regular_session_uses_previous_close(self):
         h = {}
-        f.apply_quote(h, {**Q, "last": 100, "last_time": 1000}, "then")
+        f.apply_quote(h, {**Q, "last": 100, "last_time": 1000}, "then", now=2000)
         self.assertEqual(h["base"], 90)
         self.assertNotIn("checkPrice", h)
 
+    def test_no_premarket_trade_keeps_after_hours_price(self):
+        h = dict(price=101, priceTime=f.iso(2000), checkPrice=99, checkTime="then")
+        f.apply_quote(h, {**Q, "last": 100, "last_time": 1000}, "later", now=90000)
+        self.assertEqual((h["price"], h["checkPrice"], h["base"]), (101, 99, 100))
+
+    def test_next_day_compares_with_last_close(self):
+        h = {}
+        f.apply_quote(h, {**Q, "last": 100, "last_time": 1000}, "then", now=90000)
+        self.assertEqual(h["base"], 100)
+
     def test_market_cap_follows_price(self):
         h = dict(price=99, priceTime=f.iso(1000), shares=10)
-        f.apply_quote(h, Q, "then")
+        f.apply_quote(h, Q, "then", now=2000)
         self.assertEqual(h["marketCap"], 1010)
 
     def test_trend_keeps_last_price_per_hour(self):

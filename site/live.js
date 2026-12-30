@@ -29,7 +29,7 @@ const Live = (() => {
     return h.regular;
   }
 
-  // Reads the three fields needed from Yahoo's protobuf message: id, price and time.
+  // Reads the fields needed from Yahoo's protobuf message: id, price, time and % change.
   function decode(text) {
     const b = Uint8Array.from(atob(text), c => c.charCodeAt(0)), view = new DataView(b.buffer), out = {};
     let i = 0;
@@ -38,7 +38,7 @@ const Live = (() => {
       const tag = varint(), field = tag >> 3, type = tag & 7;
       if (type === 0) { const n = varint(); if (field === 3) out.t = n / 2; } // zigzag, always positive
       else if (type === 1) i += 8;
-      else if (type === 5) { if (field === 2) out.p = Math.round(view.getFloat32(i, true) * 100) / 100; i += 4; }
+      else if (type === 5) { if (field === 2) out.p = Math.round(view.getFloat32(i, true) * 100) / 100; if (field === 8) out.c = view.getFloat32(i, true); i += 4; }
       else if (type === 2) { const n = varint(); if (field === 1) out.s = String.fromCharCode(...b.subarray(i, i + n)); i += n; }
       else return {};
     }
@@ -56,7 +56,7 @@ const Live = (() => {
       const old = last[t.s];
       if (!symbols.includes(t.s) || typeof t.p !== "number" || (old && t.t < old.time)) continue;
       if (session(t.t) === "regular") regularLast[t.s] = { price: t.p, day: eastern(t.t).day };
-      last[t.s] = { price: t.p, time: t.t, first: old && old.first != null ? old.first : t.p, shown: old ? old.shown : t.p };
+      last[t.s] = { price: t.p, time: t.t, pct: t.c, first: old && old.first != null ? old.first : t.p, shown: old ? old.shown : t.p };
       record(t);
       moved.set(t.s, t.p - last[t.s].shown);
     }
@@ -169,6 +169,11 @@ const Live = (() => {
       clearInterval(timer);
       timer = setInterval(flush, 1000);
       connect();
+    },
+    // Follow another list of symbols without losing what has already arrived.
+    follow(list) {
+      symbols = list;
+      if (state === "open") subscribe();
     },
     stop() {
       api.on = false; state = "off";

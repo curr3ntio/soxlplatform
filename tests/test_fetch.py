@@ -66,6 +66,12 @@ class T(unittest.TestCase):
         self.assertEqual(f.levels(bars, now=20 * d + 60000)["close"], 100)
         self.assertEqual(f.levels(bars, now=20 * d + 80000)["close"], 190)
 
+    def test_etf_keeps_old_price_when_source_fails(self):
+        first = f.etf_view(None, "SMH", dict(Q, name="Chips"))
+        self.assertEqual((first["price"], first["name"]), (101, "Chips"))
+        self.assertEqual(f.etf_view(first, "SMH", None), first)
+        self.assertNotIn("price", f.etf_view(None, "SMH", None))
+
     def test_news_without_publisher_or_tickers(self):
         raw = json.dumps(dict(news=[dict(uuid="1", title="Micron up", link="https://x", providerPublishTime=5)]))
         self.assertEqual(f.parse_news(raw), [dict(id="1", headline="Micron up", url="https://x", source="", time=5, symbols=[])])

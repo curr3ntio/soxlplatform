@@ -30,7 +30,7 @@
       <p id="newsinfo"></p>
     </section>
     <section class="side">
-    <ul id="markets" aria-label="World markets"></ul>
+    <div class="markets"><h2>Global markets</h2><ul id="markets"></ul></div>
     <div class="status">
       <p id="updated">Loading prices…</p>
       <p id="tally"></p>
@@ -45,6 +45,12 @@
   <div class="trend">
     <fieldset><legend>Trend line step</legend><div id="steps"></div></fieldset>
     <p id="hint" class="mute" role="status"></p>
+    <section id="related" aria-label="Related ETFs">
+      <b>Related ETFs</b><ul id="etfs"></ul>
+      <form id="addetf" hidden><input id="newetf" list="etfnames" aria-label="Ticker to add" placeholder="Ticker" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required><datalist id="etfnames"></datalist><button type="submit">Add</button></form>
+      <button id="editetfs" type="button" aria-pressed="false">Edit</button>
+      <p id="etfinfo" role="status" hidden></p>
+    </section>
   </div>
   <div class="phone">
     <label>Sort by <select id="sort"></select></label>
@@ -61,6 +67,7 @@
 <script src="markets.js"></script>
 <script src="alerts.js"></script>
 <script src="live.js"></script>
+<script src="etfs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

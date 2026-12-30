@@ -36,6 +36,15 @@ td .sub{display:block;font-size:14px}
 a{color:var(--link);font-weight:600;text-decoration:none}
 .up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--mute)}
 .trend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px;font-size:14px}
+#related{flex:1 1 420px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 12px;font-size:13px}
+#etfs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;list-style:none;margin:0;padding:0}
+#etfs li{padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);white-space:nowrap}
+#etfs button{color:var(--mute);padding:0 2px 0 8px}
+#editetfs{color:var(--link)}
+#addetf{display:flex;gap:6px}
+#addetf input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;width:92px}
+#addetf button{border:1px solid var(--line);border-radius:6px;padding:3px 10px}
+#etfinfo{flex-basis:100%;text-align:right;color:var(--mute)}
 fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 legend{float:left;padding:0;font-weight:600}
 #steps{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -88,7 +97,9 @@ header{flex-wrap:nowrap;align-items:stretch}
 #newskeys p{width:100%}
 #newskeys input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;flex:1;min-width:0}
 #newskeys button{border:1px solid var(--line);border-radius:6px;padding:5px 12px}
-#markets{list-style:none;margin:0;padding:6px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.55}
+.markets{padding:8px 10px 6px;background:var(--soft);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.55}
+.markets h2{font-size:14px;line-height:1.4;margin:0 0 4px}
+#markets{list-style:none;margin:0;padding:0}
 #markets li{display:grid;grid-template-columns:1fr auto 112px;gap:8px;color:var(--mute);white-space:nowrap}
 #markets b{color:var(--fg);font-weight:600}
 #markets span:last-child{text-align:right}
@@ -138,11 +149,11 @@ main{display:flex;flex-direction:column}
 header,.side{display:contents}
 main>*{order:4}
 #fund{order:1}.side .status{order:2;margin:10px 0}.alerts{order:3;flex:none;margin-bottom:12px}
-#markets{order:5;margin-top:16px}footer{order:6}
+.markets{order:5;margin-top:16px}footer{order:6}
 .alerts{height:290px;font-size:15px}
 .bar button{min-height:40px;font-size:14px}
 #newskeys input{font-size:16px;min-height:40px;flex:1 0 40%}
-#markets{font-size:13px}
+.markets{font-size:13px}
 h1{font-size:26px}
 /* Close on the left, pre-market or after-hours on the right. */
 #fund{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:14px}
@@ -159,4 +170,9 @@ h1{font-size:26px}
 .trend fieldset,#steps{width:100%}
 #steps label{flex:1;text-align:center}
 #steps span{padding:12px 2px}
+#related{flex:1 0 100%;justify-content:flex-start;margin-top:6px;font-size:14px}
+#etfinfo{text-align:left}#etfs{justify-content:flex-start}
+#etfs li{padding:7px 9px}#etfs button{padding:7px 4px 7px 12px;margin:-7px 0}
+#editetfs{min-height:40px;padding:0 6px}
+#addetf input{font-size:16px;min-height:40px;width:110px}
 }

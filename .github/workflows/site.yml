@@ -32,7 +32,7 @@ jobs:
         run: |
           v="${GITHUB_SHA::8}"
           echo "$v" > site/version.txt
-          sed -i "s/data-version=\"dev\"/data-version=\"$v\"/; s/\(app\.js\|live\.js\|style\.css\|markets\.js\|alerts\.js\)\"/\1?v=$v\"/" site/index.html
+          sed -i "s/data-version=\"dev\"/data-version=\"$v\"/; s/\(app\.js\|live\.js\|style\.css\|markets\.js\|alerts\.js\|etfs\.js\)\"/\1?v=$v\"/" site/index.html
           grep -c "?v=$v" site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:

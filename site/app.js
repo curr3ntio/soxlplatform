@@ -159,6 +159,7 @@ function paint(cell, h) {
 function tick(moved) {
   if (!data) return;
   if (moved.has(data.fund.symbol)) renderFund();
+  if (Etfs.symbols().some(s => moved.has(s))) Etfs.draw();
   const rows = data.holdings.map(derive), before = since;
   setSince(rows);
   if (since !== before) return render(); // the first live trade moves the starting time
@@ -175,6 +176,7 @@ function tick(moved) {
 
 function render() {
   renderFund();
+  Etfs.load(data.etfs);
 
   const rows = data.holdings.map(derive);
   setSince(rows);
@@ -281,8 +283,10 @@ $("live").addEventListener("click", () => {
   if (Live.on) { Live.stop(); render(); return; }
   if (data) startLive();
 });
+const followed = () => [...new Set([data.fund.symbol, ...data.holdings.map(h => h.symbol), ...Etfs.symbols()])];
+Etfs.start(() => { if (Live.on && data) Live.follow(followed()); });
 function startLive() {
-  Live.start([data.fund.symbol, ...data.holdings.map(h => h.symbol)], tick);
+  Live.start(followed(), tick);
   render();
 }
 const drawMarkets = () => { $("markets").innerHTML = Markets.html(); };

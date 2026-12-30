@@ -14,6 +14,9 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 FUND, TOP = "SOXL", 10
+# ETFs a visitor can add to the related row without live prices.
+ETFS = ("SOXX SMH SOXS USD SSG XSD PSI FTXL SOXQ SMHX CHPX DRAM QQQ TQQQ SQQQ SPY IWM DIA XLK VGT TECL TECS "
+        "SPXL UPRO AIQ BOTZ IGV ARKK EWY EWT KORU NVDL AMDL MUU").split()
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "application/json,text/csv,*/*"}
 
 
@@ -41,7 +44,7 @@ def parse_quote(raw):
     """Yahoo 1-day chart -> regular price, previous close and latest trade."""
     r = json.loads(raw)["chart"]["result"][0]
     m = r["meta"]
-    q = dict(regular=m["regularMarketPrice"], regular_time=m["regularMarketTime"],
+    q = dict(name=m.get("longName"), regular=m["regularMarketPrice"], regular_time=m["regularMarketTime"],
              previous=m.get("previousClose") or m["chartPreviousClose"],
              period=m["currentTradingPeriod"])
     q["last"], q["last_time"] = q["regular"], q["regular_time"]
@@ -160,6 +163,15 @@ def apply_quote(h, q, prev_checked, now=None):
     h["base"] = round(q["regular"] if after else q["previous"], 2)
 
 
+def etf_view(old, sym, q):
+    e = dict(old or {}, symbol=sym)
+    if q:
+        apply_quote(e, q, None)
+        e["name"] = q["name"] or sym
+    keep = ("symbol", "name", "price", "priceTime", "regular", "previous", "regularTime", "base")
+    return {k: e[k] for k in keep if k in e}
+
+
 def refresh(old):
     new, warn = json.loads(json.dumps(old)), []
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -184,6 +196,10 @@ def refresh(old):
     with ThreadPoolExecutor(4) as pool:
         quotes = list(pool.map(attempt, [(quote, s) for s in symbols + [FUND]]))
         gains = list(pool.map(attempt, [(history, s) for s in symbols + [FUND]])) if daily else []
+        etfs = list(pool.map(attempt, [(quote, s) for s in ETFS]))
+    before = {e["symbol"]: e for e in old.get("etfs", [])}
+    views = [etf_view(before.get(s), s, q) for s, q in zip(ETFS, etfs)]
+    new["etfs"] = [e for e in views if "price" in e]
     for h, q in zip(new["holdings"], quotes):
         if q:
             apply_quote(h, q, old["generatedAt"])

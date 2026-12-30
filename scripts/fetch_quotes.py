@@ -46,7 +46,8 @@ def parse_quote(raw):
     q["last"], q["last_time"] = q["regular"], q["regular_time"]
     closes = r.get("indicators", {}).get("quote", [{}])[0].get("close") or []
     points = [(t, c) for t, c in zip(r.get("timestamp") or [], closes) if c is not None]
-    # Trend line: the last price in each hour of the day.
+    # Trend lines: the last 30 one-minute prices, and the last price in each hour of the day.
+    q["minutes"] = [[t // 60 * 60, round(c, 2)] for t, c in points[-30:]]
     q["trend"] = [[t, round(c, 2)] for t, c in {t // 3600 * 3600: c for t, c in points}.items()]
     reg = q["period"]["regular"]
     if points and points[-1][0] > q["regular_time"] and not reg["start"] <= points[-1][0] < reg["end"]:
@@ -72,10 +73,16 @@ def parse_holdings(raw):
     return date, sorted(total.values(), key=lambda h: -h["weight"])[:TOP]
 
 
-def year_gain(sym):
+def history(sym):
     y = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1y&interval=1d"))["chart"]["result"][0]
-    c = [x for x in y["indicators"]["quote"][0]["close"] if x is not None]
-    return round((c[-1] / c[0] - 1) * 100, 2)
+    points = [(t, round(c, 2)) for t, c in zip(y["timestamp"], y["indicators"]["quote"][0]["close"]) if c is not None]
+    return dict(yearGain=round((points[-1][1] / points[0][1] - 1) * 100, 2), **day_week(points))
+
+
+def day_week(points):
+    """Daily closes -> the last 22 days, and the last close of each of the last 26 weeks."""
+    weeks = {tuple(datetime.fromtimestamp(t, timezone.utc).isocalendar())[:2]: [t, c] for t, c in points}
+    return dict(days=[list(p) for p in points[-22:]], weeks=list(weeks.values())[-26:])
 
 
 def quote(sym):
@@ -109,7 +116,7 @@ def apply_quote(h, q, prev_checked):
     # The live view needs both closes to pick the right one as the session changes.
     h.update(regular=q["regular"], previous=q["previous"], regularTime=iso(q["regular_time"]))
     if q.get("trend"):
-        h["trend"] = q["trend"]
+        h["trend"], h["minutes"] = q["trend"], q["minutes"]
     # Outside the regular session, compare with that session's close.
     h["base"] = round(q["regular"] if q["last_time"] > q["regular_time"] else q["previous"], 2)
 
@@ -118,7 +125,7 @@ def refresh(old):
     new, warn = json.loads(json.dumps(old)), []
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     known = {h["symbol"]: h for h in old["holdings"]}
-    daily = old.get("fundamentalsDate") != today
+    daily = old.get("fundamentalsDate") != today or any("days" not in h for h in old["holdings"])
     if daily:
         try:
             new["holdingsDate"], top = parse_holdings(get(f"https://www.direxion.com/holdings/{FUND}.csv"))
@@ -137,13 +144,13 @@ def refresh(old):
     symbols = [h["symbol"] for h in new["holdings"]]
     with ThreadPoolExecutor(4) as pool:
         quotes = list(pool.map(attempt, [(quote, s) for s in symbols + [FUND]]))
-        gains = list(pool.map(attempt, [(year_gain, s) for s in symbols])) if daily else []
+        gains = list(pool.map(attempt, [(history, s) for s in symbols])) if daily else []
     for h, q in zip(new["holdings"], quotes):
         if q:
             apply_quote(h, q, old["generatedAt"])
     for h, g in zip(new["holdings"], gains):
         if g is not None:
-            h["yearGain"] = g
+            h.update(g)
     missed = [s for s, q in zip(symbols + [FUND], quotes) if not q]
     missed_f = [s for s, g in zip(symbols, gains) if g is None]
     if not any(quotes):
@@ -153,7 +160,7 @@ def refresh(old):
     if missed:
         warn.append("Prices not updated for " + ", ".join(missed) + ".")
     if missed_f:
-        warn.append("Yearly gain not updated for " + ", ".join(missed_f) + ".")
+        warn.append("Yearly gain and daily history not updated for " + ", ".join(missed_f) + ".")
     if daily and not missed_f:
         new["fundamentalsDate"] = today
     new.update(generatedAt=iso(time.time()), snapshot=False, warnings=warn)

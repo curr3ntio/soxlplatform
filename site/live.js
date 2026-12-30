@@ -1,7 +1,7 @@
 "use strict";
 // Live trades from Finnhub, using the visitor's own key. The key stays in this browser.
 const Live = (() => {
-  const STORE = "finnhub-key";
+  const STORE = "finnhub-key", STEPS = { seconds: 1, minutes: 60, hours: 3600 };
   let ws, key, symbols = [], onTick, retry, timer, wait = 1000;
   let state = "off", problem = "", everOpened = false;
   let last = {}, regularLast = {}, history = {}, moved = new Map();
@@ -34,22 +34,52 @@ const Live = (() => {
       if (!symbols.includes(t.s) || typeof t.p !== "number" || (old && t.t < old.time)) continue;
       if (session(t.t) === "regular") regularLast[t.s] = { price: t.p, day: eastern(t.t).day };
       last[t.s] = { price: t.p, time: t.t, first: old && old.first != null ? old.first : t.p, shown: old ? old.shown : t.p };
-      (history[t.s] ||= new Map()).set(Math.floor(t.t / 1000 / HOUR) * HOUR, t.p);
+      record(t);
       moved.set(t.s, t.p - last[t.s].shown);
     }
   }
-  const HOUR = 3600;
-  // Today's hourly prices, starting from the previous close, with live trades added.
-  function trend(h) {
-    const points = new Map(h.trend || []);
-    if (api.on) for (const [t, p] of history[h.symbol] || []) {
-      if (!(Date.parse(h.priceTime) / 1000 >= t + HOUR)) points.set(t, p);
+  const POINTS = 30;
+  // Points for a trend line. Seconds exist only while live; the rest start from the last refresh.
+  function trend(h, step) {
+    if (step === "days" || step === "weeks") return closes(h, step);
+    const size = STEPS[step], points = new Map(step === "minutes" ? h.minutes : step === "hours" ? h.trend : []);
+    if (api.on) for (const [t, p] of (history[h.symbol] || {})[step] || []) {
+      if (!(Date.parse(h.priceTime) / 1000 >= t + size)) points.set(t, p);
     }
     const all = [...points].sort((a, b) => a[0] - b[0]);
+    if (step !== "hours") return all.slice(-POINTS).map(x => x[1]);
     if (!all.length) return [];
+    // The hourly line covers one day and starts from the previous close.
     const day = eastern(all.at(-1)[0] * 1000).day;
     const start = h.regularTime && eastern(Date.parse(h.regularTime)).day === day ? h.previous : h.regular;
     return [start, ...all.filter(([t]) => eastern(t * 1000).day === day).map(x => x[1])].filter(v => typeof v === "number");
+  }
+  // Past closes, ending with the latest price as the current day or week.
+  function closes(h, step) {
+    const list = h[step] || [];
+    if (!list.length) return [];
+    const live = api.get(h), now = live ? live.time : Date.parse(h.priceTime);
+    const period = ms => {
+      const day = eastern(ms).day;
+      if (step === "days") return day;
+      const d = new Date(day + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+      return d.toISOString().slice(0, 10);
+    };
+    const values = list.map(x => x[1]), last = period(list.at(-1)[0] * 1000);
+    if (now && period(now) >= last) {
+      if (period(now) === last) values.pop();
+      values.push(live ? live.price : h.price);
+    }
+    return values.slice(-list.length);
+  }
+  function record(t) {
+    const steps = history[t.s] ||= { seconds: new Map(), minutes: new Map(), hours: new Map() };
+    for (const [name, size] of Object.entries(STEPS)) {
+      const m = steps[name];
+      m.set(Math.floor(t.t / 1000 / size) * size, t.p);
+      if (m.size > POINTS) m.delete(m.keys().next().value);
+    }
   }
   function flush() {
     const batch = moved;

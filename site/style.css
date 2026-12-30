@@ -34,6 +34,17 @@ td small{font-size:14px;color:var(--mute)}
 td .sub{display:block;font-size:14px}
 a{color:var(--link);font-weight:600;text-decoration:none}
 .up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--mute)}
+.trend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px;font-size:14px}
+fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+legend{float:left;padding:0;font-weight:600}
+#steps{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#steps input{position:absolute;opacity:0}
+#steps label{cursor:pointer;position:relative}
+#steps span{display:block;padding:6px 11px}
+#steps label+label span{border-left:1px solid var(--line)}
+#steps input:checked+span{background:var(--fg);color:var(--bg)}
+#steps input:focus-visible+span{outline:2px solid var(--link);outline-offset:-3px}
+span.spark{height:32px}
 .spark{display:block;margin:5px 0 0 auto;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .spark polyline{stroke:currentColor}
 .check{font-weight:600}

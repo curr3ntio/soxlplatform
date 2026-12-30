@@ -20,10 +20,30 @@ function move(change, percent) {
   return `<span class="${d}"><span aria-hidden="true">${arrow}</span><span aria-label="${word}"></span> $${num(Math.abs(change))} (${num(Math.abs(percent))}%)</span>`;
 }
 
+const TRENDS = {
+  seconds: ["Seconds", "Last 30 one-second prices"],
+  minutes: ["Minutes", "Last 30 one-minute prices"],
+  hours: ["Hours", "Latest trading day, hour by hour"],
+  days: ["Days", "Last 22 trading days"],
+  weeks: ["Weeks", "Last 26 weeks"],
+};
+let step = localStorage.getItem("trend-step");
+if (!TRENDS[step]) step = "hours";
+
+function renderSteps() {
+  $("steps").innerHTML = Object.entries(TRENDS).map(([k, [name]]) =>
+    `<label><input type="radio" name="step" value="${k}"${k === step ? " checked" : ""}><span>${name}</span></label>`).join("");
+}
+function stepHint() {
+  $("hint").textContent = step !== "seconds" ? TRENDS[step][1]
+    : !Live.on ? "Seconds need live prices. Press Go live to draw them."
+    : TRENDS.seconds[1] + ". Lines appear as trades arrive.";
+}
+
 // Trend line: green where the price rose, red where it fell.
 function spark(h) {
-  const v = Live.trend(h);
-  if (v.length < 2) return "";
+  const v = Live.trend(h, step);
+  if (v.length < 2) return `<span class="spark"></span>`;
   const W = 120, H = 32, lo = Math.min(...v), hi = Math.max(...v);
   const xy = v.map((p, i) => [2 + i / (v.length - 1) * (W - 4), hi === lo ? H / 2 : 2 + (hi - p) / (hi - lo) * (H - 4)].map(n => n.toFixed(1)).join(" "));
   const runs = [];
@@ -31,7 +51,7 @@ function spark(h) {
     const d = dir(v[i] - v[i - 1]), run = runs.at(-1);
     if (run && run.d === d) run.pts.push(xy[i]); else runs.push({ d, pts: [xy[i - 1], xy[i]] });
   }
-  const label = `Trading day from previous close: started ${usd(v[0])}, low ${usd(lo)}, high ${usd(hi)}, latest ${usd(v.at(-1))}`;
+  const label = `${TRENDS[step][1]}: started ${usd(v[0])}, low ${usd(lo)}, high ${usd(hi)}, latest ${usd(v.at(-1))}, ${v.at(-1) < v[0] ? "down" : "up"} ${num(Math.abs(v.at(-1) / v[0] - 1) * 100)}%`;
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}"><title>${label}</title><rect width="${W}" height="${H}" fill="none" pointer-events="all"/>${runs.map(r => `<polyline class="${r.d}" points="${r.pts.join(" ")}"/>`).join("")}</svg>`;
 }
 
@@ -115,13 +135,14 @@ function render() {
   $("rows").innerHTML = rows.map(h => `<tr data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
 
   renderTally(rows);
-  $("foot").textContent = `“Since last check” compares each price with ${Live.on ? "its first live price after you went live or pressed Restart check" : "the previous price refresh"}. Trend lines show the latest trading day in hourly steps, starting from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
+  $("foot").textContent = `“Since last check” compares each price with ${Live.on ? "its first live price after you went live or pressed Restart check" : "the previous price refresh"}. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
     `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }
 
 let failed = false;
 function status() {
+  stepHint();
   $("live").textContent = Live.on ? "Stop live" : "Go live";
   $("refresh").textContent = Live.on ? "Restart check" : "Refresh";
   if (!data) { $("updated").textContent = "Prices could not be loaded."; return; }
@@ -156,6 +177,12 @@ $("head").addEventListener("click", e => {
   render();
   document.querySelector(`[data-key="${k}"]`).focus();
 });
+$("steps").addEventListener("change", e => {
+  step = e.target.value;
+  localStorage.setItem("trend-step", step);
+  if (data) render(); else stepHint();
+});
+renderSteps();
 $("refresh").addEventListener("click", () => { if (Live.on) { Live.restart(); render(); } else load(); });
 $("live").addEventListener("click", () => {
   if (Live.on) { $("key").value = Live.savedKey(); Live.stop(); render(); return; } // keep the key handy to restart

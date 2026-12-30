@@ -34,6 +34,12 @@ class T(unittest.TestCase):
                          indicators=dict(quote=[dict(close=[2, 3, 4, None])]))])))
         self.assertEqual(f.parse_quote(raw)["trend"], [[0, 3], [3600, 4]])
 
+    def test_weeks_keep_last_close(self):
+        d = 86400
+        got = f.day_week([(4 * d, 1), (8 * d, 2), (11 * d, 3)])  # Mon and Fri, then next Mon
+        self.assertEqual(got["weeks"], [[8 * d, 2], [11 * d, 3]])
+        self.assertEqual(len(got["days"]), 3)
+
     def test_overnight_trade_is_still_after_hours(self):
         q = dict(regular=100, previous=90, last=101, period=dict(regular=dict(start=9e9, end=9e9)))
         label = lambda gap: f.fund_view(dict(name="x"), {**q, "regular_time": 1000, "last_time": 1000 + gap * 3600})["ext"]["label"]

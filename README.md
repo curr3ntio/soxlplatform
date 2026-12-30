@@ -9,6 +9,7 @@ A page showing the SOXL price and its top 10 holdings, with an arrow, last price
 - Holdings and weights: Direxion's daily file
 - Prices: Yahoo Finance (unofficial endpoint)
 - Analyst consensus and targets: fixed TipRanks snapshot of 2026-12-29 (its terms ban automated reading).
+- Trend lines: seconds (live only), minutes, hours, days or weeks, chosen on the page
 - Market cap: estimated from the latest price
 
 ## Live prices

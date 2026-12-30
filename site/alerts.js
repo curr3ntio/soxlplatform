@@ -13,8 +13,8 @@ const Alerts = (() => {
     if (audio.state !== "running") audio.resume().then(controls, () => {});
     controls();
   }
-  // The visitor's own sound files, as { up, down }, kept only in this browser.
-  const own = {};
+  // Break sounds, as { up, down }: the site's own files, and any the visitor chose, kept in this browser.
+  const standard = {}, own = {};
   async function useFile(name, file) {
     if (file.size > 2e6) throw new Error("That file is over 2 MB. Please choose a shorter one.");
     const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
@@ -23,13 +23,17 @@ const Alerts = (() => {
     try { localStorage.setItem("sound-" + name, url); } catch { throw new Error("There was no room to save that file, so it works only until you close this page."); }
   }
   const decodeSound = url => audio.decodeAudioData(Uint8Array.from(atob(url.split(",")[1]), c => c.charCodeAt(0)).buffer);
+  let loaded; // settles once the site's break sounds are ready
   function loadOwn() {
+    loaded = Promise.all([["up", "break-above"], ["down", "break-below"]].map(([name, file]) =>
+      fetch(`sounds/${file}.wav`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b))
+        .then(b => { standard[name] = b; }, e => console.error("break sound not loaded, using tones", e))));
     for (const name of ["up", "down"]) {
       const url = localStorage.getItem("sound-" + name);
       if (url) decodeSound(url).then(b => { own[name] = b; }, e => console.error("saved sound not playable", e));
     }
   }
-  // Each sound is a list of [pitch, start in seconds, wave]. A break above climbs, a break below falls.
+  // Tones, as lists of [pitch, start in seconds, wave]. The break ones play only if the files fail to load.
   const SOUNDS = {
     news: [[880, 0], [1320, 0.16]],
     up: [[523, 0, "triangle"], [659, 0.13, "triangle"], [784, 0.26, "triangle"], [1047, 0.39, "triangle"]],
@@ -37,9 +41,9 @@ const Alerts = (() => {
   };
   function ping(name = "news", delay = 0) {
     if (!sound || !audio || audio.state !== "running") return;
-    if (own[name]) {
+    if (own[name] || standard[name]) {
       const s = audio.createBufferSource();
-      s.buffer = own[name];
+      s.buffer = own[name] || standard[name];
       s.connect(audio.destination);
       s.start(audio.currentTime + delay, 0, 4); // at most 4 seconds
       return;
@@ -226,7 +230,7 @@ const Alerts = (() => {
     $("legend").addEventListener("click", async e => {
       const b = e.target.closest("[data-sound]");
       if (!b) return;
-      unlock(); await audio.resume(); ping(b.dataset.sound);
+      unlock(); await audio.resume(); await loaded; ping(b.dataset.sound);
     });
     draw(); poll(); connect();
     setInterval(poll, 60000);

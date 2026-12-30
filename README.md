@@ -13,7 +13,7 @@ A page showing the SOXL price and its top 10 holdings, with an arrow, last price
 - Market cap: estimated from the latest price
 
 ## Support and resistance
-Worked out once a day from a year of finished daily prices (`levels` in `scripts/fetch_quotes.py`): swing highs and lows (the extreme of the 5 days on either side) plus the year's high and low, merged when they are within half an average day's range. The page (`technical` in `site/app.js`) shows the nearest level on each side and marks a break once the price is a tenth of an average day's range past a level it had not passed at the last close. Each break is announced once per level and trading day, with a rising sound above and a falling sound below. **My sounds** replaces either with a file kept in the browser; do not commit sound files unless their license allows public redistribution.
+Worked out once a day from a year of finished daily prices (`levels` in `scripts/fetch_quotes.py`): swing highs and lows (the extreme of the 5 days on either side) plus the year's high and low, merged when they are within half an average day's range. The page (`technical` in `site/app.js`) shows the nearest level on each side and marks a break once the price is a tenth of an average day's range past a level it had not passed at the last close. Each break is announced once per level and trading day, with its own sound above and below (`site/sounds`, supplied by the site owner, who holds the rights to use them publicly). **My sounds** replaces either with a file kept in the visitor's browser.
 
 ## Alerts and world markets
 

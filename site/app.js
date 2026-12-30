@@ -68,10 +68,18 @@ function derive(h) {
   return { ...h, check, checkPct, day, dayPct, upside };
 }
 
+// The time most rows are measured from. A row with an older starting point shows its own.
+let since = null;
+const start = iso => stamp(iso).replace(" ET", "").replace(/\s/g, "\u00a0");
+function setSince(rows) {
+  since = Live.active() ? Live.since : rows.map(r => r.checkTime).filter(Boolean).sort().at(-1) || null;
+}
+const heading = (key, label) => key === "checkPct" ? (since ? `Since ${start(since)}` : "Change") : label;
+
 const COLS = [
   ["symbol", "Name", h => `<a href="https://www.tipranks.com/stocks/${esc(h.symbol.toLowerCase())}" target="_blank" rel="noopener">${esc(h.symbol)}</a><small title="${esc(h.name)}">${esc(h.name)}</small>`],
   ["price", "Last price", h => `${usd(h.price)}<small class="when">${esc(Live.label(h))}</small>`],
-  ["checkPct", "Since last check", h => `<span class="check">${move(h.check, h.checkPct)}</span>`],
+  ["checkPct", "Since", h => `<span class="check">${move(h.check, h.checkPct)}</span>${h.checkTime && h.checkTime !== since ? `<small class="own">since ${start(h.checkTime)}</small>` : ""}`],
   ["dayPct", "Since last close", h => move(h.day, h.dayPct) + spark(h)],
   ["weight", "Weight %", h => pct(h.weight)],
   ["marketValue", "Market value", h => big(h.marketValue)],
@@ -106,16 +114,17 @@ function renderFund() {
 }
 
 function renderTally(rows) {
-  const count = w => rows.filter(r => has(r.check) && dir(r.check) === w).length;
-  const checked = rows.find(r => r.checkTime === Live.since) || rows.find(r => r.checkTime);
-  $("tally").innerHTML = checked ? `<span class="up">▲ ${count("up")} up</span> · <span class="down">▼ ${count("down")} down</span> since ${time(checked.checkTime)}` : "";
+  const count = w => rows.filter(r => has(r.check) && r.checkTime === since && dir(r.check) === w).length;
+  $("tally").innerHTML = since ? `<span class="up">▲ ${count("up")} up</span> · <span class="down">▼ ${count("down")} down</span> since ${time(since)}` : "";
 }
 
 // Once a second while live: rewrite only the rows that traded, keeping their order.
 function tick(moved) {
   if (!data) return;
   if (moved.has(data.fund.symbol)) renderFund();
-  const rows = data.holdings.map(derive);
+  const rows = data.holdings.map(derive), before = since;
+  setSince(rows);
+  if (since !== before) return render(); // the first live trade moves the starting time
   for (const h of rows) {
     const tr = moved.has(h.symbol) && document.querySelector(`tr[data-symbol="${CSS.escape(h.symbol)}"]`);
     if (!tr) continue;
@@ -133,6 +142,7 @@ function render() {
   renderFund();
 
   const rows = data.holdings.map(derive);
+  setSince(rows);
   const { key, dir: d } = sort;
   rows.sort((a, b) => {
     const x = a[key], y = b[key];
@@ -140,11 +150,11 @@ function render() {
     return (typeof x === "string" ? x.localeCompare(y) : x - y) * d;
   });
   $("head").innerHTML = COLS.map(([k, label]) =>
-    `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${label}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
+    `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${heading(k, label)}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
   $("rows").innerHTML = rows.map(h => `<tr data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
 
   renderTally(rows);
-  $("foot").textContent = `“Since last check” compares each price with ${Live.active() ? "its first live price after you went live or pressed Restart check" : "the previous price refresh"}. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
+  $("foot").textContent = `Times are New York time (ET). The “Since” time is ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
     `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }
@@ -153,7 +163,7 @@ let failed = false;
 function status() {
   stepHint();
   $("live").textContent = Live.on ? "Stop live" : "Go live";
-  $("refresh").textContent = Live.on ? "Restart check" : "Refresh";
+  $("refresh").textContent = Live.on ? "Restart from now" : "Refresh";
   if (!data) { $("updated").textContent = "Prices could not be loaded."; return; }
   const mins = Math.max(0, Math.round((Date.now() - new Date(data.generatedAt)) / 6e4));
   const ago = mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 2880 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;

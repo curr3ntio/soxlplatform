@@ -12,6 +12,7 @@ p{margin:0}
 .ext{background:var(--soft);padding:8px 12px;margin-top:10px;border-radius:6px}
 .session{font-size:13px;font-weight:600;vertical-align:middle;margin-left:6px;padding:3px 9px;border:1px solid var(--line);border-radius:6px;color:var(--mute)}
 .extprice{font-size:22px}
+.own{display:block;font-size:12px}
 .when{display:block;width:min-content;margin-left:auto;line-height:1.25;white-space:normal;font-size:13px}
 .status{max-width:460px;font-size:14px;text-align:right;align-self:flex-end}
 button{font:inherit;text-align:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}

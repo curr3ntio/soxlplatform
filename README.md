@@ -14,7 +14,7 @@ A page showing the SOXL price and its top 10 holdings, with an arrow, last price
 
 ## Alerts and world markets
 
-Headlines come from Yahoo Finance search with each scheduled refresh, so they can be 10 to 20 minutes late. **Instant news** streams them from Alpaca with the visitor's own keys, kept only in their browser. Price-move alerts are worked out in the page (`site/alerts.js`).
+Headlines come from Yahoo Finance search with each scheduled refresh, so they can be 10 to 20 minutes late. **Instant news** streams them from Alpaca with the visitor's own keys, kept only in their browser. Each headline gets an icon (analyst note, important news, regular update) from the words in it, see `type` in `site/alerts.js`; the word lists there are what to edit when one is sorted wrongly. Price-move alerts are worked out in the page (`site/alerts.js`).
 
 Market hours and 2027 holidays are listed in `site/markets.js`. **Update them each December.** Korea's 2027 holidays are projected dates.
 

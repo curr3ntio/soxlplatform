@@ -65,6 +65,10 @@ header{flex-wrap:nowrap;align-items:stretch}
 #alerts a{color:var(--fg);font-weight:400}
 #alerts a:hover{text-decoration:underline}
 #alerts small,#newsinfo{color:var(--mute);font-size:12px}
+#legend{display:flex;flex-wrap:wrap;gap:2px 14px;margin:6px 0 0;color:var(--mute);font-size:12px}
+.ico{width:15px;height:15px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:1.5}
+.ico.analyst{color:var(--link)}.ico.important{color:var(--chop)}.ico.update{color:var(--mute)}
+.ico .fill{fill:currentColor;stroke-linejoin:round}.ico .cut{stroke:var(--bg);stroke-width:1.8}
 #alerts .summary{color:var(--mute)}
 #alerts .new{background:color-mix(in srgb,var(--link) 18%,transparent)}
 .tag{color:var(--link)}
@@ -120,7 +124,7 @@ header,.side{display:contents}
 main>*{order:4}
 #fund{order:1}.side .status{order:2;margin:10px 0}.alerts{order:3;flex:none;margin-bottom:12px}
 #markets{order:5;margin-top:16px}footer{order:6}
-.alerts{height:190px;font-size:15px}
+.alerts{height:290px;font-size:15px}
 .bar button{min-height:40px;font-size:14px}
 #newskeys input{font-size:16px;min-height:40px;flex:1 0 40%}
 #markets{font-size:13px}

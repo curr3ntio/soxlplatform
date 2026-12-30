@@ -27,6 +27,12 @@ const Alerts = (() => {
   }
 
   // ---- list
+  const TYPES = {
+    analyst: ["Analyst note", '<circle cx="8" cy="8" r="6.2"/><circle cx="8" cy="8" r="2.6"/><path d="M8 0v3M8 13v3M0 8h3M13 8h3"/>'],
+    important: ["Important news", '<path class="fill" d="M8 1.2 15.3 14.4H.7z"/><path class="cut" d="M8 6v4M8 11.7v1.1"/>'],
+    update: ["Regular update", '<path d="M1.5 2.5h10v11h-10zM11.5 6h3v6a1.5 1.5 0 0 1-3 0M4 5.5h5M4 8h5M4 10.5h5"/>'],
+  };
+  const icon = k => `<svg class="ico ${k}" viewBox="0 0 16 16" role="img" aria-label="${TYPES[k][0]}"><title>${TYPES[k][0]}</title>${TYPES[k][1]}</svg>`;
   function add(list, loud, fresh = true) {
     if (!list.length) return;
     items = [...list.map(a => ({ ...a, got: fresh ? Date.now() : 0 })), ...items].sort((a, b) => b.t - a.t).slice(0, KEEP);
@@ -42,7 +48,7 @@ const Alerts = (() => {
   function draw() {
     $("alerts").innerHTML = items.map(a => {
       const body = a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.text)}</a>` : esc(a.text);
-      const tag = a.kind === "news" ? `<b class="tag">${esc(a.syms.slice(0, 3).join(" ") || "News")}</b>` : a.d ? `<b class="${a.d}">${a.d === "up" ? "▲" : "▼"}</b>` : "";
+      const tag = a.kind === "news" ? `${icon(type(a))} <b class="tag">${esc(a.syms.slice(0, 3).join(" ") || "News")}</b>` : a.d ? `<b class="${a.d}">${a.d === "up" ? "▲" : "▼"}</b>` : "";
       return `<li class="${a.kind}${Date.now() - a.got < 6e4 ? " new" : ""}"><time>${when(a.t)}</time><span>${tag} ${body}${a.src ? ` <small>${esc(a.src)}</small>` : ""}</span></li>`;
     }).join("") || `<li><span>News and price moves will appear here.</span></li>`;
     controls();
@@ -71,6 +77,17 @@ const Alerts = (() => {
   // Stock-picking columns are listed, but do not ping.
   const opinion = a => /motley fool|zacks|24\/7 wall|trefis|tikr|simply wall|insider monkey|gurufocus/i.test(a.src)
     || /\b(prediction|better buy|should you buy|best stocks?|stocks? to buy|worth this much|could turn)\b/i.test(a.text);
+  // Sorted on the wording of the headline alone, so some will land in the wrong group.
+  const ANALYST = /\b(analysts?|strategists?|upgrade[sd]?|downgrade[sd]?|price (target|objective)s?|(raises|lowers|cuts|hikes|boosts|trims) (price )?targets?|targets? (raised|lowered|cut)|overweight|underweight|outperform|underperform|(buy|sell|hold|neutral) rating|(initiat|reiterat|resum)\w* .*(coverage|buy|sell|hold|neutral|rating)|(initiates|starts|resumes|assumes) coverage|wall street (sees|expects|predicts))\b/i;
+  const BROKER = /\bPT\b|\b(Mizuho|Morgan Stanley|Goldman( Sachs)?|JPMorgan|J\.P\. Morgan|BofA|Bank of America|Citi(group)?|UBS|Barclays|Wells Fargo|Jefferies|KeyBanc|Bernstein|Evercore|Stifel|Wedbush|Cantor|Rosenblatt|Susquehanna|Needham|TD Cowen|Piper Sandler|Raymond James|Oppenheimer|Deutsche Bank|HSBC|Melius|Truist|Baird|Benchmark) (picks|says|sees|expects|raises|lifts|cuts|lowers|trims|names|warns|keeps|maintains)\b/i;
+  const IMPORTANT = new RegExp("\\b(" + [
+    "(quarterly|q[1-4]|first|second|third|fourth)[ -]?(quarter)? (results|earnings|revenue|profit|sales)", "(reports|posts|announces) .*(results|earnings|revenue|profit|loss)", "(beats|misses|tops) .*(estimates|expectations|forecasts?)", "guidance", "profit warning", "(raises|cuts|lowers|lifts|slashes|withdraws) .*(forecast|outlook|dividend)",
+    "acqui(re|res|red|sition)", "merger", "takeover", "buyout", "to buy .*(billion|million|bn)", "deal", "contract", "loan", "stake", "buyback (plan|program)", "(announces|approves|authorizes) .*buyback", "stock split", "(stock|share|debt|bond) (offering|sale)",
+    "export (controls?|curbs?|ban|licen[sc]es?|restrictions?)", "tariffs?", "trump", "white house", "commerce department", "sanctions?", "bans?", "banned", "antitrust", "probe", "investigat\\w+", "lawsuit", "sues?", "sued", "settle(s|ment)", "subpoena\\w*", "fined",
+    "recall\\w*", "halt(s|ed)?", "outage", "delay(s|ed)?", "shortage", "strike", "layoffs?", "job cuts", "bankruptcy", "breach", "earthquake",
+    "(ceo|cfo|chief executive|chief financial officer) .*(resigns?|steps down|departs?|retires?|ousted|leaves|named|replaced)", "(names|appoints) .*(ceo|cfo|chief executive)",
+    "plunge[sd]?", "plummet(s|ed)?", "crash(es|ed)?", "soar(s|ed)?", "surge[sd]?", "tumble[sd]?"].join("|") + ")\\b", "i");
+  const type = a => ANALYST.test(a.text) || BROKER.test(a.text) ? "analyst" : IMPORTANT.test(a.text) && !opinion(a) ? "important" : "update";
   function news(list, quiet) {
     const fresh = [];
     for (const n of list) {
@@ -162,6 +179,7 @@ const Alerts = (() => {
     const first = !names.length;
     names = holdings.map(h => ({ symbol: h.symbol, re: terms(h) }));
     if (!first) return;
+    $("legend").innerHTML = Object.keys(TYPES).map(k => `<span>${icon(k)} ${TYPES[k][0]}</span>`).join("");
     draw(); poll(); connect();
     setInterval(poll, 60000);
     ["pointerdown", "keydown"].forEach(e => document.addEventListener(e, unlock));
@@ -188,5 +206,5 @@ const Alerts = (() => {
       e.target.reset(); e.target.hidden = true; connect();
     });
   }
-  return { start, prices };
+  return { start, prices, type };
 })();

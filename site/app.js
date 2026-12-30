@@ -181,7 +181,22 @@ function status() {
   $("notice").textContent = notes.join(" ");
 }
 
+// Browsers may keep old page files for 10 minutes, so an open or cached page reloads itself,
+// once, when a new version has been published.
+async function checkVersion() {
+  const mine = document.documentElement.dataset.version;
+  if (mine === "dev") return;
+  try {
+    const r = await fetch(`version.txt?t=${Date.now()}`, { cache: "no-store" });
+    const latest = r.ok ? (await r.text()).trim() : mine;
+    if (latest === mine || sessionStorage.getItem("reloaded-for") === latest) return;
+    sessionStorage.setItem("reloaded-for", latest);
+    location.reload();
+  } catch (e) { console.error("version check failed", e); }
+}
+
 async function load() {
+  checkVersion();
   $("refresh").disabled = true;
   try {
     const r = await fetch(`${DATA}?t=${Date.now()}`, { cache: "no-store" });

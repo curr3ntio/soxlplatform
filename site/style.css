@@ -15,7 +15,7 @@ p{margin:0}
 .tone{background:color-mix(in srgb,var(--tone) var(--mix),var(--bg));transition:background .3s}
 .tone .when{color:var(--fg)}
 .rise{--tone:var(--up)}.fall{--tone:var(--down)}.chop{--tone:var(--chop)}
-.l1{--mix:18%}.l2{--mix:36%}.l3{--mix:56%}
+.l1{--mix:32%}.l2{--mix:47%}.l3{--mix:62%}
 .own{display:block;font-size:12px}
 .when{display:block;width:min-content;margin-left:auto;line-height:1.25;white-space:normal;font-size:13px}
 .status{max-width:460px;font-size:14px;text-align:right;align-self:flex-end}

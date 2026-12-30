@@ -98,12 +98,12 @@ const start = iso => stamp(iso).replace(" ET", "").replace(/\s/g, "\u00a0");
 function setSince(rows) {
   since = Live.active() ? Live.since : rows.map(r => r.checkTime).filter(Boolean).sort().at(-1) || null;
 }
-const heading = (key, label) => key === "checkPct" ? (since ? `Since ${start(since)}` : "Change") : label;
+const heading = (key, label) => key === "checkPct" ? (since ? start(since) : "Change") : label;
 
 const COLS = [
   ["symbol", "Name", h => `<a href="https://www.tipranks.com/stocks/${esc(h.symbol.toLowerCase())}" target="_blank" rel="noopener">${esc(h.symbol)}</a><small title="${esc(h.name)}">${esc(h.name)}</small>`],
   ["price", "Last price", h => `${usd(h.price)}<small class="when">${esc(Live.label(h))}</small>`],
-  ["checkPct", "Since", h => `<span class="check">${move(h.check, h.checkPct)}</span>${h.checkTime && h.checkTime !== since ? `<small class="own">since ${start(h.checkTime)}</small>` : ""}`],
+  ["checkPct", "Since", h => `<span class="check">${move(h.check, h.checkPct)}</span>${h.checkTime && h.checkTime !== since ? `<small class="own">${start(h.checkTime)}</small>` : ""}`],
   ["dayPct", "Since last close", h => move(h.day, h.dayPct) + spark(h)],
   ["away", "Support and resistance", h => levelsView(h.tech, h.price)],
   ["weight", "Weight %", h => pct(h.weight)],
@@ -259,14 +259,14 @@ function render() {
   });
   $("head").innerHTML = COLS.map(([k, label]) =>
     `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${heading(k, label)}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
-  $("sort").innerHTML = COLS.map(([k, label]) => `<option value="${k}"${k === key ? " selected" : ""}>${heading(k, label)}</option>`).join("");
+  $("sort").innerHTML = COLS.map(([k, label]) => `<option value="${k}"${k === key ? " selected" : ""}>${k === "checkPct" && since ? `Change from ${start(since)}` : heading(k, label)}</option>`).join("");
   $("rows").innerHTML = rows.map(h => `<tr role="row" data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td role="cell" data-label="${heading(c[0], c[1])}">${c[2](h)}</td>`).join("")}</tr>`).join("");
 
   Alerts.start(data.holdings);
   alertPrices(rows);
   rows.forEach((h, i) => paint($("rows").rows[i].cells[1], h));
   renderTally(rows);
-  $("foot").textContent = `${Live.on ? "Price box: green after a rise, red after a fall, stronger when the last few changes keep going one way, orange when they go up and down without getting anywhere. " : ""}Times are New York time (ET). The “Since” time is ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Support and resistance are past turning points from the last year of daily prices; a break is measured from the last finished trading day and does not mean the move will continue. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
+  $("foot").textContent = `${Live.on ? "Price box: green after a rise, red after a fall, stronger when the last few changes keep going one way, orange when they go up and down without getting anywhere. " : ""}Times are New York time (ET). The date and time above the first change column is where that change is measured from: ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Support and resistance are past turning points from the last year of daily prices; a break is measured from the last finished trading day and does not mean the move will continue. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
     `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }

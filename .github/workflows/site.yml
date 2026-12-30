@@ -30,7 +30,7 @@ jobs:
             echo "::warning::Prices could not be refreshed"; cp previous.json site/data/quotes.json; }
       - name: Stamp the version, so browsers fetch new page files
         run: |
-          v="${GITHUB_SHA::8}"
+          v="$(git rev-parse HEAD:site | cut -c1-8)" # changes only when the page files do
           echo "$v" > site/version.txt
           sed -i "s/data-version=\"dev\"/data-version=\"$v\"/; s/\(app\.js\|live\.js\|style\.css\|markets\.js\|alerts\.js\|etfs\.js\)\"/\1?v=$v\"/" site/index.html
           grep -c "?v=$v" site/index.html
@@ -38,6 +38,7 @@ jobs:
         with:
           path: site
           name: site-${{ github.run_attempt }} # unique, so a failed run can be re-run
+      - run: sleep 10 # GitHub sometimes needs a moment before the deploy step can see the upload
       - id: deploy
         uses: actions/deploy-pages@v5
         with:

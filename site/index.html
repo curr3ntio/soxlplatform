@@ -12,7 +12,13 @@
   <header>
     <section id="fund" aria-live="polite"></section>
     <section class="alerts" aria-label="Alerts">
-      <div class="bar"><h2>Alerts</h2><button id="sound" type="button"></button><button id="instant" type="button"></button></div>
+      <div class="bar"><h2>Alerts</h2><button id="sound" type="button"></button><button id="choose" type="button" aria-expanded="false">My sounds</button><button id="instant" type="button"></button></div>
+      <form id="mysounds" hidden>
+        <p>Use your own sound files for breaks. They are saved only in this browser, so choose them again on each device.</p>
+        <label>Broke above <input type="file" accept="audio/*" data-for="up"></label><button type="button" data-reset="up">Use standard</button>
+        <label>Broke below <input type="file" accept="audio/*" data-for="down"></label><button type="button" data-reset="down">Use standard</button>
+        <p id="soundinfo" role="status"></p>
+      </form>
       <form id="newskeys" hidden>
         <p>Instant news needs a free <a href="https://app.alpaca.markets/signup" target="_blank" rel="noopener">Alpaca</a> account. Use paper trading keys, never live trading ones. They are saved only in this browser and sent only to Alpaca.</p>
         <input id="alpacakey" aria-label="Alpaca API key" placeholder="API key" autocomplete="off" spellcheck="false" required>

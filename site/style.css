@@ -79,6 +79,11 @@ header{flex-wrap:nowrap;align-items:stretch}
 #alerts .summary{color:var(--mute)}
 #alerts .new{background:color-mix(in srgb,var(--link) 18%,transparent)}
 .tag{color:var(--link)}
+#mysounds{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-size:13px;margin-top:6px}
+#mysounds p{grid-column:1/-1}
+#mysounds label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+#mysounds input{font:inherit;min-width:0;max-width:100%;flex:1}
+#mysounds button{border:1px solid var(--line);border-radius:6px;padding:4px 10px}
 #newskeys{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;margin-top:6px}
 #newskeys p{width:100%}
 #newskeys input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;flex:1;min-width:0}

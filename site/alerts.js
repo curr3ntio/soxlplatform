@@ -9,9 +9,25 @@ const Alerts = (() => {
 
   // ---- sound: browsers stay silent until the person has clicked or tapped the page once
   function unlock() {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); loadOwn(); }
     if (audio.state !== "running") audio.resume().then(controls, () => {});
     controls();
+  }
+  // The visitor's own sound files, as { up, down }, kept only in this browser.
+  const own = {};
+  async function useFile(name, file) {
+    if (file.size > 2e6) throw new Error("That file is over 2 MB. Please choose a shorter one.");
+    const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+    unlock();
+    try { own[name] = await decodeSound(url); } catch { throw new Error("This browser cannot play that file. Please try a WAV or MP3."); }
+    try { localStorage.setItem("sound-" + name, url); } catch { throw new Error("There was no room to save that file, so it works only until you close this page."); }
+  }
+  const decodeSound = url => audio.decodeAudioData(Uint8Array.from(atob(url.split(",")[1]), c => c.charCodeAt(0)).buffer);
+  function loadOwn() {
+    for (const name of ["up", "down"]) {
+      const url = localStorage.getItem("sound-" + name);
+      if (url) decodeSound(url).then(b => { own[name] = b; }, e => console.error("saved sound not playable", e));
+    }
   }
   // Each sound is a list of [pitch, start in seconds, wave]. A break above climbs, a break below falls.
   const SOUNDS = {
@@ -21,6 +37,13 @@ const Alerts = (() => {
   };
   function ping(name = "news", delay = 0) {
     if (!sound || !audio || audio.state !== "running") return;
+    if (own[name]) {
+      const s = audio.createBufferSource();
+      s.buffer = own[name];
+      s.connect(audio.destination);
+      s.start(audio.currentTime + delay, 0, 4); // at most 4 seconds
+      return;
+    }
     SOUNDS[name].forEach(([freq, start, wave = "sine"]) => {
       const at = start + delay;
       const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
@@ -219,6 +242,25 @@ const Alerts = (() => {
       else { sound = true; unlock(); await audio.resume(); ping(); }
       localStorage.setItem("sound", sound ? "on" : "off");
       controls();
+    });
+    $("choose").addEventListener("click", () => {
+      $("mysounds").hidden = !$("mysounds").hidden;
+      $("choose").setAttribute("aria-expanded", String(!$("mysounds").hidden));
+    });
+    const label = { up: "Broke above", down: "Broke below" };
+    $("mysounds").addEventListener("change", async e => {
+      const name = e.target.dataset.for, file = e.target.files[0];
+      if (!file) return;
+      try { await useFile(name, file); await audio.resume(); ping(name); $("soundinfo").textContent = `${label[name]} now plays your sound.`; }
+      catch (err) { $("soundinfo").textContent = err.message; }
+    });
+    $("mysounds").addEventListener("click", async e => {
+      const name = e.target.dataset.reset;
+      if (!name) return;
+      delete own[name]; localStorage.removeItem("sound-" + name);
+      $("mysounds").querySelector(`[data-for=${name}]`).value = "";
+      $("soundinfo").textContent = `${label[name]} is back to the standard sound.`;
+      unlock(); await audio.resume(); ping(name);
     });
     $("instant").addEventListener("click", () => {
       if (instant === "off" || instant === "bad") { $("newskeys").hidden = !$("newskeys").hidden; if (!$("newskeys").hidden) $("alpacakey").focus(); return; }

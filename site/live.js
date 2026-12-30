@@ -4,7 +4,7 @@ const Live = (() => {
   const STORE = "finnhub-key";
   let ws, key, symbols = [], onTick, retry, timer, wait = 1000;
   let state = "off", problem = "", everOpened = false;
-  let last = {}, regularLast = {}, moved = new Map();
+  let last = {}, regularLast = {}, history = {}, moved = new Map();
 
   const ET = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
   function eastern(ms) {
@@ -34,8 +34,22 @@ const Live = (() => {
       if (!symbols.includes(t.s) || typeof t.p !== "number" || (old && t.t < old.time)) continue;
       if (session(t.t) === "regular") regularLast[t.s] = { price: t.p, day: eastern(t.t).day };
       last[t.s] = { price: t.p, time: t.t, first: old && old.first != null ? old.first : t.p, shown: old ? old.shown : t.p };
+      (history[t.s] ||= new Map()).set(Math.floor(t.t / 1000 / HOUR) * HOUR, t.p);
       moved.set(t.s, t.p - last[t.s].shown);
     }
+  }
+  const HOUR = 3600;
+  // Today's hourly prices, starting from the previous close, with live trades added.
+  function trend(h) {
+    const points = new Map(h.trend || []);
+    if (api.on) for (const [t, p] of history[h.symbol] || []) {
+      if (!(Date.parse(h.priceTime) / 1000 >= t + HOUR)) points.set(t, p);
+    }
+    const all = [...points].sort((a, b) => a[0] - b[0]);
+    if (!all.length) return [];
+    const day = eastern(all.at(-1)[0] * 1000).day;
+    const start = h.regularTime && eastern(Date.parse(h.regularTime)).day === day ? h.previous : h.regular;
+    return [start, ...all.filter(([t]) => eastern(t * 1000).day === day).map(x => x[1])].filter(v => typeof v === "number");
   }
   function flush() {
     const batch = moved;
@@ -67,7 +81,7 @@ const Live = (() => {
   }
 
   const api = {
-    on: false, since: null, session, base,
+    on: false, since: null, session, base, trend,
     savedKey: () => localStorage.getItem(STORE),
     start(k, list, tick) {
       key = k; symbols = list; onTick = tick;

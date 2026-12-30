@@ -46,6 +46,8 @@ def parse_quote(raw):
     q["last"], q["last_time"] = q["regular"], q["regular_time"]
     closes = r.get("indicators", {}).get("quote", [{}])[0].get("close") or []
     points = [(t, c) for t, c in zip(r.get("timestamp") or [], closes) if c is not None]
+    # Trend line: the last price in each hour of the day.
+    q["trend"] = [[t, round(c, 2)] for t, c in {t // 3600 * 3600: c for t, c in points}.items()]
     reg = q["period"]["regular"]
     if points and points[-1][0] > q["regular_time"] and not reg["start"] <= points[-1][0] < reg["end"]:
         q["last_time"], q["last"] = points[-1]
@@ -89,7 +91,7 @@ def fund_view(old, q):
              open=reg["start"] <= time.time() < reg["end"], ext=None)
     if q["last_time"] > q["regular_time"] and not f["open"]:
         d = q["last"] - q["regular"]
-        f["ext"] = dict(label="Pre-market" if q["last_time"] < reg["start"] else "After hours",
+        f["ext"] = dict(label="Pre-market" if q["last_time"] - q["regular_time"] > 6 * 3600 else "After hours",
                         price=round(q["last"], 2), change=round(d, 2),
                         changePct=round(d / q["regular"] * 100, 2), time=iso(q["last_time"]))
     return f
@@ -106,6 +108,8 @@ def apply_quote(h, q, prev_checked):
             h["marketCap"] = h["shares"] * h["price"]
     # The live view needs both closes to pick the right one as the session changes.
     h.update(regular=q["regular"], previous=q["previous"], regularTime=iso(q["regular_time"]))
+    if q.get("trend"):
+        h["trend"] = q["trend"]
     # Outside the regular session, compare with that session's close.
     h["base"] = round(q["regular"] if q["last_time"] > q["regular_time"] else q["previous"], 2)
 

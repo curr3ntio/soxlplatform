@@ -1,4 +1,4 @@
-import pathlib, sys, unittest
+import json, pathlib, sys, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "scripts"))
 import fetch_quotes as f
 
@@ -26,6 +26,18 @@ class T(unittest.TestCase):
         h = dict(price=99, priceTime=f.iso(1000), shares=10)
         f.apply_quote(h, Q, "then")
         self.assertEqual(h["marketCap"], 1010)
+
+    def test_trend_keeps_last_price_per_hour(self):
+        meta = dict(regularMarketPrice=4, regularMarketTime=3700, previousClose=1,
+                    currentTradingPeriod=dict(regular=dict(start=0, end=9000)))
+        raw = json.dumps(dict(chart=dict(result=[dict(meta=meta, timestamp=[1800, 1860, 3600, 3660],
+                         indicators=dict(quote=[dict(close=[2, 3, 4, None])]))])))
+        self.assertEqual(f.parse_quote(raw)["trend"], [[0, 3], [3600, 4]])
+
+    def test_overnight_trade_is_still_after_hours(self):
+        q = dict(regular=100, previous=90, last=101, period=dict(regular=dict(start=9e9, end=9e9)))
+        label = lambda gap: f.fund_view(dict(name="x"), {**q, "regular_time": 1000, "last_time": 1000 + gap * 3600})["ext"]["label"]
+        self.assertEqual([label(3.9), label(12.5)], ["After hours", "Pre-market"])
 
     def test_holdings_skip_swaps_and_cash(self):
         head = "Fund\n\nTradeDate,AccountTicker,StockTicker,SecurityDescription,Shares,Price,MarketValue,Cusip,HoldingsPercent\n"

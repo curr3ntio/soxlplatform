@@ -20,6 +20,21 @@ function move(change, percent) {
   return `<span class="${d}"><span aria-hidden="true">${arrow}</span><span aria-label="${word}"></span> $${num(Math.abs(change))} (${num(Math.abs(percent))}%)</span>`;
 }
 
+// Trend line: green where the price rose, red where it fell.
+function spark(h) {
+  const v = Live.trend(h);
+  if (v.length < 2) return "";
+  const W = 120, H = 32, lo = Math.min(...v), hi = Math.max(...v);
+  const xy = v.map((p, i) => [2 + i / (v.length - 1) * (W - 4), hi === lo ? H / 2 : 2 + (hi - p) / (hi - lo) * (H - 4)].map(n => n.toFixed(1)).join(" "));
+  const runs = [];
+  for (let i = 1; i < v.length; i++) {
+    const d = dir(v[i] - v[i - 1]), run = runs.at(-1);
+    if (run && run.d === d) run.pts.push(xy[i]); else runs.push({ d, pts: [xy[i - 1], xy[i]] });
+  }
+  const label = `Trading day from previous close: started ${usd(v[0])}, low ${usd(lo)}, high ${usd(hi)}, latest ${usd(v.at(-1))}`;
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}"><title>${label}</title><rect width="${W}" height="${H}" fill="none" pointer-events="all"/>${runs.map(r => `<polyline class="${r.d}" points="${r.pts.join(" ")}"/>`).join("")}</svg>`;
+}
+
 // Derived figures: "check" compares with the previous price refresh, "day" with the last close.
 // With live prices, "check" is the moment the page went live or Restart check was pressed.
 function derive(h) {
@@ -37,7 +52,7 @@ const COLS = [
   ["symbol", "Name", h => `<a href="https://www.tipranks.com/stocks/${esc(h.symbol.toLowerCase())}" target="_blank" rel="noopener">${esc(h.symbol)}</a><small title="${esc(h.name)}">${esc(h.name)}</small>`],
   ["price", "Last price", h => usd(h.price)],
   ["checkPct", "Since last check", h => `<span class="check">${move(h.check, h.checkPct)}</span>`],
-  ["dayPct", "Since last close", h => move(h.day, h.dayPct)],
+  ["dayPct", "Since last close", h => move(h.day, h.dayPct) + spark(h)],
   ["weight", "Weight %", h => pct(h.weight)],
   ["marketValue", "Market value", h => big(h.marketValue)],
   ["marketCap", "Market cap", h => big(h.marketCap)],
@@ -100,7 +115,7 @@ function render() {
   $("rows").innerHTML = rows.map(h => `<tr data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
 
   renderTally(rows);
-  $("foot").textContent = `“Since last check” compares each price with ${Live.on ? "its first live price after you went live or pressed Restart check" : "the previous price refresh"}. Prices include pre-market and after-hours trades and may be delayed. ` +
+  $("foot").textContent = `“Since last check” compares each price with ${Live.on ? "its first live price after you went live or pressed Restart check" : "the previous price refresh"}. Trend lines show the latest trading day in hourly steps, starting from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
     `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }

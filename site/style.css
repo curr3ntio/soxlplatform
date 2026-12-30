@@ -34,6 +34,8 @@ td small{font-size:14px;color:var(--mute)}
 td .sub{display:block;font-size:14px}
 a{color:var(--link);font-weight:600;text-decoration:none}
 .up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--mute)}
+.spark{display:block;margin:5px 0 0 auto;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.spark polyline{stroke:currentColor}
 .check{font-weight:600}
 .buy,.target{color:var(--teal)}.target{font-weight:600}
 footer{margin-top:18px;font-size:13px;max-width:80ch}

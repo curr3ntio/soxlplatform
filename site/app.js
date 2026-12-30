@@ -145,7 +145,9 @@ function milestone(pct, base) {
   celebrate(up ? "up" : "down", `${stepAt > 0 ? "+" : stepAt < 0 ? "−" : ""}${Math.abs(stepAt)}%`);
 }
 let effect;
+let shown = ["up", "+1%"]; // the last effect played, for the E key
 function celebrate(way, text) {
+  shown = [way, text];
   const t = $("ticker");
   clearTimeout(effect);
   t.querySelector(".burst")?.remove();
@@ -161,6 +163,10 @@ function celebrate(way, text) {
 }
 let demo = "down";
 $("ticker").addEventListener("click", () => { demo = demo === "up" ? "down" : "up"; celebrate(demo, demo === "up" ? "+1%" : "−1%"); });
+document.addEventListener("keydown", e => {
+  if (e.key.toLowerCase() !== "e" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, select, textarea")) return;
+  if (data) celebrate(...shown);
+});
 
 function renderFund() {
   const f = fundView(), sign = v => (v < 0 ? "-" : "+") + num(Math.abs(v));

@@ -1,5 +1,5 @@
-:root{color-scheme:light dark;--bg:#fff;--fg:#16191d;--mute:#646b75;--line:#dfe2e6;--soft:#f4f5f7;--up:#1b7f3b;--down:#c9271d;--link:#2563d9;--teal:#1f7a85}
-@media(prefers-color-scheme:dark){:root{--bg:#14171b;--fg:#eceef1;--mute:#9aa3ae;--line:#2d3239;--soft:#1d2126;--up:#4cc474;--down:#ff7a70;--link:#7fabff;--teal:#5cc0cb}}
+:root{color-scheme:light dark;--bg:#fff;--fg:#16191d;--mute:#646b75;--line:#dfe2e6;--soft:#f4f5f7;--up:#1b7f3b;--down:#c9271d;--chop:#e08600;--link:#2563d9;--teal:#1f7a85}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--fg:#eceef1;--mute:#9aa3ae;--line:#2d3239;--soft:#1d2126;--up:#4cc474;--down:#ff7a70;--chop:#f59a23;--link:#7fabff;--teal:#5cc0cb}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1400px;margin:0 auto;padding:24px 20px}
@@ -12,6 +12,10 @@ p{margin:0}
 .ext{background:var(--soft);padding:8px 12px;margin-top:10px;border-radius:6px}
 .session{font-size:13px;font-weight:600;vertical-align:middle;margin-left:6px;padding:3px 9px;border:1px solid var(--line);border-radius:6px;color:var(--mute)}
 .extprice{font-size:22px}
+.tone{background:color-mix(in srgb,var(--tone) var(--mix),var(--bg));transition:background .3s}
+.tone .when{color:var(--fg)}
+.rise{--tone:var(--up)}.fall{--tone:var(--down)}.chop{--tone:var(--chop)}
+.l1{--mix:18%}.l2{--mix:36%}.l3{--mix:56%}
 .own{display:block;font-size:12px}
 .when{display:block;width:min-content;margin-left:auto;line-height:1.25;white-space:normal;font-size:13px}
 .status{max-width:460px;font-size:14px;text-align:right;align-self:flex-end}
@@ -19,10 +23,6 @@ button{font:inherit;text-align:inherit;color:inherit;background:none;border:0;pa
 .actions button{padding:6px 14px;border:1px solid var(--line);border-radius:6px;color:var(--fg)}
 .actions{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
 [hidden]{display:none!important}
-.tick-up,.tick-down{animation:tick 1s ease-out}
-.tick-up{--tick:color-mix(in srgb,var(--up) 28%,transparent)}.tick-down{--tick:color-mix(in srgb,var(--down) 28%,transparent)}
-@keyframes tick{from{background:var(--tick)}}
-@media(prefers-reduced-motion:reduce){.tick-up,.tick-down{animation:none}}
 button:focus-visible,.scroll:focus-visible,a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 #notice{background:var(--soft);padding:10px 12px;margin-bottom:16px;border-radius:6px;font-size:14px}
 .scroll{overflow-x:auto}

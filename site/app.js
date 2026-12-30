@@ -118,6 +118,13 @@ function renderTally(rows) {
   $("tally").innerHTML = since ? `<span class="up">▲ ${count("up")} up</span> · <span class="down">▼ ${count("down")} down</span> since ${time(since)}` : "";
 }
 
+// The price box keeps its colour until the next change.
+function paint(cell, h) {
+  const t = Live.tone(h);
+  cell.className = t ? `tone ${t.color} l${t.level}` : "";
+  cell.title = t ? t.text : "";
+}
+
 // Once a second while live: rewrite only the rows that traded, keeping their order.
 function tick(moved) {
   if (!data) return;
@@ -129,10 +136,7 @@ function tick(moved) {
     const tr = moved.has(h.symbol) && document.querySelector(`tr[data-symbol="${CSS.escape(h.symbol)}"]`);
     if (!tr) continue;
     COLS.forEach((c, i) => { if (i) tr.cells[i].innerHTML = c[2](h); });
-    const cell = tr.cells[1];
-    cell.className = "";
-    void cell.offsetWidth; // restart the flash
-    cell.className = moved.get(h.symbol) > 0 ? "tick-up" : moved.get(h.symbol) < 0 ? "tick-down" : "";
+    paint(tr.cells[1], h);
   }
   renderTally(rows);
   status();
@@ -153,8 +157,9 @@ function render() {
     `<th scope="col" aria-sort="${k === key ? (d < 0 ? "descending" : "ascending") : "none"}"><button type="button" data-key="${k}"><b>${heading(k, label)}</b>${k === key ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("");
   $("rows").innerHTML = rows.map(h => `<tr data-symbol="${esc(h.symbol)}">${COLS.map(c => `<td>${c[2](h)}</td>`).join("")}</tr>`).join("");
 
+  rows.forEach((h, i) => paint($("rows").rows[i].cells[1], h));
   renderTally(rows);
-  $("foot").textContent = `Times are New York time (ET). The “Since” time is ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
+  $("foot").textContent = `${Live.on ? "Price box: green after a rise, red after a fall, stronger when the last few changes keep going one way, orange when they go up and down without getting anywhere. " : ""}Times are New York time (ET). The “Since” time is ${Live.active() ? "when you went live or last pressed Restart from now" : "the previous price refresh"}. Hourly trend lines start from the previous close. Prices include pre-market and after-hours trades and may be delayed. ` +
     `Weights as of ${data.holdingsDate}. Analyst consensus and price targets are a TipRanks snapshot from ${data.analystDate} and do not update; the upside is recalculated from the latest price. Market cap is estimated from the latest price. For information only, not investment advice.`;
   status();
 }

@@ -5,7 +5,7 @@ const Live = (() => {
   const STORE = "live", STEPS = { seconds: 1, minutes: 60, hours: 3600 };
   let ws, symbols = [], onTick, retry, timer, wait = 1000, lastMessage = 0, lastPing = 0;
   let state = "off", everOpened = false;
-  let last = {}, regularLast = {}, history = {}, moved = new Map();
+  let last = {}, regularLast = {}, history = {}, moved = new Map(), moves = {};
 
   const ET = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
   function eastern(ms) {
@@ -111,8 +111,22 @@ const Live = (() => {
     if (state === "open" && trading(now) && now - lastMessage > 60000) { ws.close(); connect(); }
     const batch = moved;
     moved = new Map();
-    for (const s of batch.keys()) last[s].shown = last[s].price;
+    for (const [s, change] of batch) {
+      last[s].shown = last[s].price;
+      if (change) moves[s] = [...(moves[s] || []), change].slice(-10);
+    }
     onTick(batch);
+  }
+  // Colour for a price box, from its last 10 price changes. "Straight" is the net change divided
+  // by the total distance travelled: 1 means every change went the same way, 0 means no progress.
+  function tone(m) {
+    if (!m || !m.length) return null;
+    const net = m.reduce((a, b) => a + b, 0), straight = Math.abs(net) / m.reduce((a, b) => a + Math.abs(b), 0);
+    if (m.length >= 6 && straight < 0.3) return { color: "chop", level: 2, text: "Moving sideways" };
+    const clear = m.length >= 4 && straight >= 0.6;
+    const up = (clear ? net : m.at(-1)) > 0;
+    const level = !clear ? 1 : m.length >= 8 && straight >= 0.8 ? 3 : 2;
+    return { color: up ? "rise" : "fall", level, text: (up ? "Up" : "Down") + ["", " on the last change", ", clear direction", ", strong direction"][level] };
   }
   function subscribe() { ws.send(JSON.stringify({ subscribe: symbols })); }
 
@@ -151,7 +165,7 @@ const Live = (() => {
     start(list, tick) {
       symbols = list; onTick = tick;
       localStorage.setItem(STORE, "on");
-      api.on = true; everOpened = false; wait = 1000; last = {}; api.restart();
+      api.on = true; everOpened = false; wait = 1000; last = {}; moves = {}; api.restart();
       clearInterval(timer);
       timer = setInterval(flush, 1000);
       connect();
@@ -178,6 +192,7 @@ const Live = (() => {
       const when = new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", ...(today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) }).replace(/\s/g, "\u00a0");
       return name ? `${name.replace(" ", "\u00a0").replace("-", "\u2011")} ${when}` : when;
     },
+    tone: h => api.on ? tone(moves[h.symbol]) : null,
     // Live price for a holding, unless the scheduled refresh has a newer one.
     get(h) {
       const t = api.on && last[h.symbol];
